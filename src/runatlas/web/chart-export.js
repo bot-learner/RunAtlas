@@ -256,7 +256,7 @@ function chartExportButton(chart, title, disabled=false, axisLabel) {
         try {
           const figure = chartFigure(title,chart.snapshot(),axisLabel);
           const blob = await chartBlob(figure,format);
-          downloadBlob(blob,chartFilename(title,format));
+          downloadExport(blob,chartFilename(title,format));
         } catch (error) {
           console.error(error);
           message(tr("chartExportError"));

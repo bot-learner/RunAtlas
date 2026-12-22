@@ -127,15 +127,19 @@ function showLogs(content, path) {
       if (ticket !== mine || !root.isConnected) return;
       error.textContent = "";
       newer.disabled = !pages.length;
-      if (rows.length && rows.at(-1).line === result.rows.at(-1)?.line &&
-          rows[0].line === result.rows[0]?.line && rows.length === result.rows.length) {
-        if (following) consoleBox.scrollTop = consoleBox.scrollHeight;
-        return;
-      }
+      // Console lines are append-only. During live tailing, keep the
+      // overlapping suffix of the previous page, including its DOM nodes.
+      const offset = rows.findIndex(r => r.line === result.rows[0]?.line);
+      const overlap = offset < 0 ? 0 : rows.length - offset;
+      const keep = overlap && overlap <= result.rows.length &&
+        rows.slice(offset).every((r,i) => r.line === result.rows[i].line) ? overlap : 0;
+      if (keep) {
+        for (let i = 0; i < offset; i++) consoleBox.firstChild.remove();
+      } else consoleBox.replaceChildren();
       rows = result.rows;
       older.disabled = !result.older;
       lineCount();
-      consoleBox.replaceChildren(...rows.map(r => {
+      consoleBox.append(...rows.slice(keep).map(r => {
         const row = el("div", "logline " + r.stream);
         const d = new Date(r.timestamp * 1000);
         const timestamp = d.toLocaleDateString("sv-SE") + " " + d.toTimeString().slice(0,8);
@@ -333,17 +337,17 @@ function showFiles(content, path) {
       } else files.push(file);
     }
     list.replaceChildren();
-    for (const [name, count] of folders) {
-      const row = el("div","file-row");
-      row.append(button(name + " /", "file-title", () => go(dir + name + "/"), "folder"),
-                 el("span", "caption",tr("fileCount",{n:count})));
-      list.append(row);
-    }
     const counts = new Map();
     for (const f of files) counts.set(f.path,(counts.get(f.path)||0)+1);
     const versions = new Map(counts);
-    for (const f of files) {
+    const items = [...folders].map(([folder,count]) => ({folder,count})).concat(files);
+    appendRows(list,items,f => {
       const row = el("div","file-row");
+      if (f.folder !== undefined) {
+        row.append(button(f.folder + " /", "file-title", () => go(dir + f.folder + "/"), "folder"),
+                   el("span", "caption",tr("fileCount",{n:f.count})));
+        return row;
+      }
       const version = counts.get(f.path);
       counts.set(f.path,version-1);
       const download = () => downloadFile(path + "/" + f.endpoint, f.path.split("/").at(-1));
@@ -359,8 +363,8 @@ function showFiles(content, path) {
       const stamp = f.uploaded ? new Date(f.uploaded*1000).toLocaleString(locale) : tr("generated");
       row.append(title, el("span","caption",stamp), el("span","caption",f.lines !== undefined ?
         tr("lines",{n:f.lines}) : f.size === undefined ? "JSON" : bytes(f.size)), button(tr("download"),"icon",download,"download"));
-      list.append(row);
-    }
+      return row;
+    });
     if (!list.childElementCount) list.append(el("p","no-logs",filter ? tr("noMatchingFiles") : tr("noFiles")));
   }
   async function load() {
@@ -372,8 +376,16 @@ function showFiles(content, path) {
       const stored = result.files.map(f => ({...f, endpoint:"files/" + f.id}));
       const generated = [{endpoint:"config.json"}, {endpoint:"summary.json"}];
       if (result.lines) generated.push({endpoint:"output.log",lines:result.lines});
-      entries = generated.map(f => ({...f, path:stored.some(s => s.path === f.endpoint) ?
+      const next = generated.map(f => ({...f, path:stored.some(s => s.path === f.endpoint) ?
         "generated/" + f.endpoint : f.endpoint})).concat(stored);
+      // Uploaded versions are immutable. Don't erase the current selection,
+      // scroll position or in-progress list when an idle poll returns them.
+      if (entries.length === next.length && entries.every((f,i) =>
+          f.endpoint === next[i].endpoint && f.path === next[i].path && f.lines === next[i].lines)) {
+        status.textContent = tr("fileCount",{n:entries.length}) + " · " + tr("fileLimit",{max:bytes(max)});
+        return;
+      }
+      entries = next;
       draw();
     } catch (e) { error.textContent = e.message; }
   }

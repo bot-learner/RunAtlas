@@ -92,10 +92,18 @@ test("chained calculations stay within a run, recompute on refresh and block tra
   ui.selected = () => [{id:"r"},{id:"s"}];
   ui.rebuildCalculations();
   assert.deepEqual(plain(ui.panelPoints("r","last")),[[1,16]]);
+  const previous = ui.panelPoints("r","last");
   assert.deepEqual(plain(ui.panelPoints("s","last")),[]);
   data.get("s").series.y = [[1,10]];
   ui.rebuildCalculations();
+  assert.equal(ui.panelPoints("r","last"),previous);
   assert.deepEqual(plain(ui.panelPoints("s","last")),[[1,28]]);
+  calculations.get("first").expression = "A + B";
+  ui.rebuildCalculations();
+  assert.deepEqual(plain(ui.panelPoints("r","last")),[[1,32]]);
+  calculations.get("first").inputs.B = "x";
+  ui.rebuildCalculations();
+  assert.deepEqual(plain(ui.panelPoints("r","last")),[[1,36]]);
   assert.deepEqual(data.get("r").series.x,[[1,6]]);
 });
 
@@ -255,4 +263,33 @@ test("removing a chart disposes it once and keeps its siblings mounted", () => {
   assert.equal(section.dataset.first,"b");
   assert.equal(count.textContent,2);
   assert.equal(props.get("--cols"),2);
+});
+
+test("long lists paint in order and abandon stale pages after filtering or leaving", () => {
+  const app = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
+  const frames = [];
+  const context = createContext({
+    requestAnimationFrame:fn => frames.push(fn),
+    document:{createDocumentFragment:() => ({rows:[],append(row) { this.rows.push(row); }})}
+  });
+  runInContext(app.slice(app.indexOf("function appendRows("),app.indexOf("const state =")),context);
+  const list = {rows:[],isConnected:true,get firstChild() { return this.rows[0]; },
+    append(fragment) { this.rows.push(...fragment.rows); }};
+  const rows = Array.from({length:2500},(_,id) => ({id}));
+  const flush = () => { while (frames.length) frames.shift()(); };
+  context.appendRows(list,rows,r => r);
+  assert.equal(list.rows.length,64);
+  flush();
+  assert.deepEqual(list.rows,rows);
+  list.rows = [];
+  context.appendRows(list,rows,r => r);
+  list.rows = [];
+  context.appendRows(list,rows.slice(-80),r => r);
+  flush();
+  assert.deepEqual(list.rows,rows.slice(-80));
+  list.rows = [];
+  context.appendRows(list,rows,r => r);
+  list.isConnected = false;
+  flush();
+  assert.equal(list.rows.length,64);
 });

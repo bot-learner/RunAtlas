@@ -188,7 +188,7 @@ function applyPanelMove(keys, source, {target, group, after}) {
     $("reset-order").hidden = false;
   } else {
     // A cross-group drop can change the column count or remove an empty section.
-    render();
+    render({layoutOnly:true,replaceKey:source.dataset.metric});
   }
   // Preserve the position at release, including any intentional edge scrolling.
   window.scrollTo({left:scrollX, top:scrollY, behavior:"instant"});

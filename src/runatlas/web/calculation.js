@@ -108,8 +108,12 @@ function panelPoints(id,key) {
   return series && Object.hasOwn(series,key) ? series[key] : undefined;
 }
 
+// Metric responses replace their arrays. Reuse a derived series only when
+// the expression and every input (including intermediate results) match.
+const calculationSources = new WeakMap();
 function rebuildCalculations() {
-  state.derived.clear();
+  const previous = state.derived;
+  state.derived = new Map();
   if (!state.calculations.size) return;
   const formulas = new Map();
   for (const key of requiredInputs()) {
@@ -123,7 +127,18 @@ function rebuildCalculations() {
       if (!formulas.has(key)) return panelPoints(run.id,key);
       if (!cache.has(key)) {
         cache.set(key,[]);
-        cache.set(key,calculatePoints(formulas.get(key),state.calculations.get(key).inputs,resolve));
+        const parsed = formulas.get(key);
+        const {expression,inputs} = state.calculations.get(key);
+        const sources = parsed.letters.map(letter => resolve(inputs[letter]));
+        const old = previous.get(run.id)?.get(key);
+        const saved = calculationSources.get(old);
+        if (saved?.expression === expression && sources.every((s,i) => s === saved.sources[i])) {
+          cache.set(key,old);
+        } else {
+          const points = calculatePoints(parsed,inputs,resolve);
+          calculationSources.set(points,{expression,sources});
+          cache.set(key,points);
+        }
       }
       return cache.get(key);
     }
@@ -189,9 +204,11 @@ function editCalculation(key) {
       const raw = calculatePoints(parsed,inputs,source => panelPoints(run.id,source));
       if (!raw.length) continue;
       points += raw.length;
+      const relative = $("axis").value === "relative";
+      const samples = traceData(raw,"raw",0,relative);
       series.push({id:run.id,name:run.name,color:state.colors.get(run.id),mode:"raw",original:false,
         startedAt:run.metadata?.started_at,created:run.created,
-        label:tr("raw"),data:smooth(raw,"raw",0,$("axis").value === "relative")});
+        label:tr("raw"),points:raw,relative,samples,get data() { return samples.data; }});
     }
     if (!series.length) {
       error.textContent = tr("noOverlap");

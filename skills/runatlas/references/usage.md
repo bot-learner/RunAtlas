@@ -19,7 +19,7 @@ Python 包包含网页、服务端和训练 SDK。在你的 Python 环境中从 
 python -m pip install runatlas
 ```
 
-如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.1-py3-none-any.whl`。
+如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.2-py3-none-any.whl`。
 
 ### 在本地使用
 
@@ -129,7 +129,7 @@ runatlas status
 no_proxy=127.0.0.1 python -m pip install --upgrade --no-index --find-links http://127.0.0.1:5093/sdk/ runatlas
 ```
 
-第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.1-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
+第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.2-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
 
 ### 2. 验证第一条曲线
 
@@ -176,7 +176,7 @@ RunAtlas 按**训练进程所在的机器**选择采集方式。用 Mac 打开�
 Windows PowerShell 用户可以从「快速上手」下载安装包，在下载目录执行以下命令。仅在自动查找失败时设置最后一行，路径需按实际安装位置调整。
 
 ```powershell
-python -m pip install --upgrade .\runatlas-0.8.1-py3-none-any.whl
+python -m pip install --upgrade .\runatlas-0.8.2-py3-none-any.whl
 runatlas login --url http://127.0.0.1:5093
 runatlas status
 $env:RUNATLAS_NVIDIA_SMI = 'C:\Windows\System32\nvidia-smi.exe'
@@ -491,6 +491,8 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 2. 勾选本次要导出的实验，可按名称、ID、标签或备注搜索。搜索时全选只影响匹配的行，已勾选的其他行仍会导出。导出选择独立于图表可见性。
 3. 选择合并为一个 CSV，或选择 ZIP，每个实验生成一个 CSV。两种格式都包含 `run_id`、`run_name`、`metric`、`step`、`value`，使用全部原始指标和原始步数。图表筛选、平滑与缩放不会影响导出。终端日志和上传文件可在单次实验的 Logs 与 Files 中单独下载。
 4. 点击「选择保存位置」选择本机文件名与路径。浏览器不支持文件选择器时使用浏览器下载设置，可开启「下载前询问保存位置」。单次实验 Overview 的「导出 CSV」仍保留原来的三列格式。
+5. 等待服务器准备文件时，进度条会显示等待动画。传输开始后，文件大小已知时会显示百分比，大小未知时会显示已接收的数据量。点右上角的 × 或按 Esc 可让导出在当前标签页后台继续。进度会移到右下角，仍可点「取消导出」停止。可以切换项目，请保持此标签页打开，避免刷新网页。
+6. 导出成功后，页面顶部会显示文件名。使用系统文件选择器时，提示表示文件已保存。由浏览器接管下载时，请在浏览器下载列表中确认最终保存状态。
 
 ### 导出单张曲线图
 
@@ -515,7 +517,7 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 - 收起时，面板会缩小并飞向顶部的收纳图标，数量徽标随之跳动。在单个实验页面，如果收纳图标已滚出视野，右上角会短暂显示收起数量。单个还原时面板回到原位，批量还原时依次出现。选择「减弱」或开启系统的减少动态效果后，可跳过这些动画。
 - 收起状态按项目保存在当前浏览器中。工作区和单次实验的 Charts 共享这份列表，GPU 页面有单独的列表。还原时保留置顶、布局、坐标范围和平滑设置。
 - 收起后不绘制该面板，也不再加载它独用的曲线数据。若可见公式仍引用某条曲线，计算时会保留必要的输入。原始数据、Overview 的最新指标和完整导出不受影响。
-- 横轴可用原始 Step，或让每条曲线从其首个数据点对齐。默认显示每一步的原始数值，即使数据点增多也不会自动切换到平滑曲线。
+- 横轴可用原始 Step，或让每条曲线从其首个数据点对齐。默认关闭平滑。曲线过密时，画布按像素列保留首尾点、最高点和最低点。框选放大后会按新范围重新绘制，悬停读数和导出仍使用完整采样点。
 - 悬停时按曲线颜色分行显示横轴步数、曲线数值和完整实验名，最靠近鼠标的一行带底色。各条曲线使用各自最近的采样点，按住 Alt 移动鼠标可看原始值。拖动选区放大，双击复位。可以复制地址栏链接，直接打开当前实验的对应页面。Overview 可以查看配置、最新指标、保存备注和导出原始 CSV。
 - 目前提供按实验管理文件的功能，未实现跨项目的模型注册、Artifact 依赖图、Sweeps 或跨账号共享项目。
 

@@ -18,6 +18,61 @@ test("hover emphasizes only the matching trace, including its raw overlay", () =
   }
 });
 
+test("dense columns preserve endpoints and both extrema in order without changing full-resolution lookups", () => {
+  const points = Array.from({length:1000},(_,x) => ({
+    x, avg:x === 84 ? 90 : x === 86 ? -90 : 0, value:x === 17 ? -3 : x === 32 ? 4 : 1
+  }));
+  for (const [key,expected] of [["avg",[0,84,86,99]],["value",[0,17,32,99]]]) {
+    const samples = ui.columnSamples(points,key,0,points.length,0,1000,10);
+    assert.deepEqual(Array.from(samples.slice(0,4),p => p.x),expected);
+    assert.equal(samples.at(-1),points.at(-1));
+    assert.ok(samples.length <= 40);
+    assert.ok(samples.every((p,i) => !i || samples[i-1].x < p.x));
+  }
+  assert.equal(points.length,1000);
+  assert.equal(ui.nearest(points,85),points[85]);
+  assert.deepEqual({...ui.traceWindow(points,84,86)},{start:83,end:88});
+  assert.deepEqual({...ui.traceWindow(points,84.1,84.9)},{start:84,end:86});
+  assert.equal(ui.traceWindow(points,-5,-1),null);
+  assert.equal(ui.traceWindow([],0,1),null);
+});
+
+test("hover switches strokes on the cursor canvas without repainting the base chart", () => {
+  let resize;
+  const chart = createContext({
+    ResizeObserver:class { constructor(fn) { resize = fn; } observe() {} disconnect() {} },
+    IntersectionObserver:class { observe() {} disconnect() {} },
+    window:{devicePixelRatio:1, removeEventListener() {}}, innerHeight:800, cancelAnimationFrame() {},
+    document:{documentElement:{dataset:{theme:"light"}}},
+    getComputedStyle:() => ({getPropertyValue:() => "grid"}),curveColor:c => c
+  });
+  runInContext(readFileSync(new URL("../src/runatlas/web/chart.js",import.meta.url),"utf8"),chart);
+  const canvas = () => {
+    const ctx = {
+      strokes:[],clearRect() { this.strokes.length = 0; },stroke() { this.strokes.push(this.strokeStyle); },
+      setTransform() {},measureText:() => ({width:20}),beginPath() {},moveTo() {},lineTo() {},
+      fillText() {},save() {},restore() {},rect() {},clip() {},fillRect() {}
+    };
+    return {getContext:() => ctx,ctx};
+  };
+  const base = canvas(), cursor = canvas();
+  const box = {clientWidth:300,clientHeight:160,getBoundingClientRect:() => ({top:0,bottom:160}),
+    querySelectorAll:() => [base,cursor],querySelector:() => ({})};
+  const data = Array.from({length:5000},(_,x) => ({x,avg:Math.sin(x),value:Math.cos(x)}));
+  const model = chart.drawChart(box,["red","blue"].map(id => ({id,color:id,data,original:true})));
+  resize();
+  assert.deepEqual(base.ctx.strokes.slice(-4),["red","blue","red","blue"]);
+  base.ctx.clearRect = () => assert.fail("hover cleared the base chart");
+  for (const id of ["blue","red","blue"]) {
+    model.highlight(id);
+    assert.deepEqual(cursor.ctx.strokes,["grid",id,id]);
+  }
+  model.highlight("");
+  assert.deepEqual(cursor.ctx.strokes,[]);
+  assert.equal(model.snapshot().series[0].data,data);
+  model.dispose();
+});
+
 const frame = {
   left:20, right:220, top:10, bottom:110,
   view:{xMin:1000,xMax:1100,yMin:-1,yMax:1},
@@ -95,4 +150,24 @@ test("zoom cannot round past a manual fractional X boundary", () => {
   assert.equal(range.xMin,1.2);
   assert.equal(range.xMax,1.8);
   assert.ok(ui.zoomScale(1.2,1.8,4,true).length >= 2);
+});
+
+test("raw relative traces use the original pairs for bounds, hit testing and zoom", () => {
+  const points = Array.from({length:5000},(_,i) => [10000 + i,i === 1212 ? 99 : 0]);
+  const make = () => ({id:"line",mode:"raw",points,relative:true,
+    samples:ui.traceData(points,"raw",0,true),get data() { assert.fail("expanded full history"); }});
+  const line = make();
+  assert.deepEqual({...ui.traceExtent(line)},{low:0,high:99,rawLow:0,rawHigh:99,first:0,last:4999});
+  const projected = ui.projectedTrace(line,"avg",0,5000,30);
+  assert.ok(projected.samples.includes(points[1212]));
+  assert.ok(projected.samples.length <= 120);
+  assert.equal(ui.projectedTrace(make(),"avg",0,5000,30),projected);
+  const zoom = ui.projectedTrace(line,"avg",1050,1051,30);
+  assert.deepEqual(zoom.samples,points.slice(1049,1053));
+  assert.equal(ui.lineAt([line],frame,{x:120,y:60}),"line");
+  assert.equal(ui.nearest(points,11050.1,0),points[1050]);
+  assert.equal(ui.projectedTrace(line,"avg",5001,6000,30),null);
+  points.push([15000,-7]);
+  assert.equal(ui.traceExtent(make()).low,-7);
+  assert.equal(ui.traceExtent(make()).last,5000);
 });

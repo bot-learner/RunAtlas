@@ -91,6 +91,7 @@ select:focus-visible {outline:2px solid var(--blue);outline-offset:1px}
 .chart-menu button:is(:hover,:focus-visible) {background:var(--tint);color:var(--blue);outline:none}
 .chart-menu button svg {width:15px;height:15px}
 .grid>.card {container-type:inline-size}
+.plot>.metric-signal {position:absolute;inset:0;margin:auto;scale:.7;pointer-events:none}
 .card .hide-panel:is(:hover,:focus-visible),.panel-flight .hide-panel {color:var(--error);background:var(--error-bg)}
 .panel-tray {
   position:relative;gap:7px;flex:none;padding:5px 9px;border-radius:7px;font-weight:600;
@@ -200,7 +201,7 @@ select:focus-visible {outline:2px solid var(--blue);outline-offset:1px}
 }
 
 /* Run comparison, selection and recovery */
-.stat.dimmed {opacity:.25}
+.metric-values.comparing > .stat:not(.highlighted) {opacity:.25}
 .stat.highlighted {color:var(--ink);text-shadow:0.3px 0 currentColor}
 .stat.highlighted i {height:5px}
 @media(prefers-reduced-motion:no-preference) {

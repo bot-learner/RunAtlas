@@ -133,3 +133,63 @@ test("moving a line's weight reuses unchanged traces and invalidates stale point
   relative = true;
   assert.equal(ui.seriesFor("loss",draft,fresh)[0].data[0].x,0);
 });
+
+test("Gaussian smoothing matches direct distance weighting at edges, gaps and fractional times", () => {
+  for (const step of [i => i + 10, i => 2*i + i%2, i => i*.37 + i%3*.03]) {
+    const points = Array.from({length:96},(_,i) => [step(i),Math.sin(i) * 20 + i]);
+    for (const sigma of [1,5,50,100]) {
+      const result = ui.smooth(points,"gaussian",sigma,true);
+      points.forEach(([x],i) => {
+        let total = 0, weight = 0;
+        for (const [other,value] of points) {
+          const d = (x - other) / sigma;
+          if (Math.abs(d) > 4) continue;
+          const w = Math.exp(-.5 * d * d);
+          total += value*w;
+          weight += w;
+        }
+        assert.ok(Math.abs(result[i].avg - total/weight) < 1e-10);
+        assert.equal(result[i].x,x - points[0][0]);
+      });
+    }
+  }
+});
+
+test("unfinished previews do not replace the latest transform, and save reuses it", () => {
+  const points = Array.from({length:5100},(_,i) => [i,Math.sin(i)]);
+  const old = ui.traceData(points,"gaussian",5,false).prepare();
+  assert.equal(old.next().done,false);
+  const latest = ui.traceData(points,"gaussian",10,false);
+  assert.ok([...latest.prepare()].length > 1);
+  const expected = ui.smooth(points,"gaussian",10,false);
+  assert.deepEqual(latest.data,expected);
+  old.return();
+  assert.equal(ui.traceData(points,"gaussian",10,false).data,latest.data);
+  assert.equal(latest.prepare().next().done,true);
+  assert.notEqual(ui.traceData(points,"gaussian",10,true),latest);
+});
+
+test("a grid shares one smoothing timer and drops jobs for removed panels", () => {
+  const timers = [], result = [];
+  let now = 0;
+  const grid = createContext({
+    performance:{now:() => now += 8},
+    setTimeout:fn => timers.push(fn)
+  });
+  runInContext(readFileSync(new URL("../src/runatlas/web/chart.js",import.meta.url),"utf8"),grid);
+  const series = () => [{samples:grid.traceData(
+    Array.from({length:6000},(_,i) => [i,i%10]),"gaussian",10,false)}];
+  const removed = series(), keep = series();
+  assert.equal(grid.needsPreparation(keep),true);
+  const cancel = grid.queueTraces(removed,() => result.push("removed"));
+  timers.shift()();
+  cancel();
+  grid.queueTraces(keep,() => result.push("ready"));
+  while (timers.length) {
+    assert.equal(timers.length,1);
+    timers.shift()();
+  }
+  assert.deepEqual(result,["ready"]);
+  assert.equal(grid.needsPreparation(keep),false);
+  assert.equal(grid.needsPreparation(removed),true);
+});

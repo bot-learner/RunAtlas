@@ -79,7 +79,7 @@ async function exportGpu(run) {
       history = {last:-1,count:0,cards:new Map()};
       collectGpuSamples(history,await api(url(run.id) + "/gpu"));
     }
-    downloadBlob(new Blob([gpuCSV(history)],{type:"text/csv"}),run.id+"-gpu.csv");
+    downloadExport(new Blob([gpuCSV(history)],{type:"text/csv"}),run.id+"-gpu.csv");
   } catch (error) {
     message(error.message);
   }

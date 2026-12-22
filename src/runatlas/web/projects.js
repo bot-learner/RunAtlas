@@ -237,13 +237,14 @@ function projectTime(seconds) {
   return span;
 }
 
+const activityFormats = new Map();
 function relativeActivity(seconds) {
   const delta = Math.round(seconds - Date.now()/1000);
   const [unit,scale] = [["day",86400],["hour",3600],["minute",60],["second",1]]
     .find(([,scale]) => Math.abs(delta) >= scale) || ["second",1];
-  return Math.abs(delta) >= 30 * 86400 ?
-    new Date(seconds*1000).toLocaleDateString(locale) :
-    new Intl.RelativeTimeFormat(locale,{numeric:"auto"}).format(Math.trunc(delta/scale),unit);
+  if (Math.abs(delta) >= 30 * 86400) return new Date(seconds*1000).toLocaleDateString(locale);
+  if (!activityFormats.has(locale)) activityFormats.set(locale,new Intl.RelativeTimeFormat(locale,{numeric:"auto"}));
+  return activityFormats.get(locale).format(Math.trunc(delta/scale),unit);
 }
 
 function refreshProjectTimes() {
@@ -282,8 +283,8 @@ function projectTable(columns) {
 
 function projectRows(rows) {
   const table = projectTable(["project","runs","contributors","lastActive",""]);
-  for (const p of rows) {
-    const row = table.tBodies[0].insertRow();
+  appendRows(table.tBodies[0],rows,p => {
+    const row = el("tr");
     const name = el("div","row project-label"), labels = el("div","project-labels");
     const link = projectLink(p,p.name);
     labels.append(link);
@@ -301,7 +302,8 @@ function projectRows(rows) {
     workspace.append(icon("arrow"));
     actions.append(workspace,button(tr("editProject"),"icon",() => editProject(p),"edit"));
     row.insertCell().append(actions);
-  }
+    return row;
+  },40);
   return table;
 }
 

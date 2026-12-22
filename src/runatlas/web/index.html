@@ -91,6 +91,8 @@
     <button id="export-run" role="menuitem" data-icon="download" data-i18n="exportData">Export data</button>
   </div>
   <div id="alert" role="alert" hidden></div>
+  <div id="export-notices" popover="manual" role="status" aria-live="polite"></div>
+  <div id="export-background"></div>
   <div id="project-hub" hidden>
     <div class="project-sidebar">
       <div class="row local-title"><span class="avatar">L</span><strong data-i18n="localWorkspace"></strong></div>
@@ -330,7 +332,7 @@
         <h2 id="export-title" data-i18n="exportData"></h2>
         <span id="export-project" class="count"></span>
         <div class="spacer"></div>
-        <button type="button" class="icon" data-icon="close" data-aria="close"></button>
+        <button id="export-close" type="button" class="icon" data-icon="close" data-aria="close"></button>
       </div>
       <p id="export-help" data-i18n="exportHelp"></p>
       <fieldset id="export-fields">
@@ -350,10 +352,13 @@
       </fieldset>
       <p id="export-fallback" data-i18n="browserDownload" hidden></p>
       <div id="export-error" class="error" role="alert"></div>
-      <div class="row editor-footer">
-        <div class="spacer"></div>
-        <button id="export-cancel" type="button" class="soft" data-i18n="cancel"></button>
-        <button id="export-save" type="submit" class="action" data-icon="download"><span></span></button>
+      <div class="editor-footer">
+        <div id="export-progress"></div>
+        <div class="row">
+          <div class="spacer"></div>
+          <button id="export-cancel" type="button" class="soft" data-i18n="cancel"></button>
+          <button id="export-save" type="submit" class="action" data-icon="download"><span></span></button>
+        </div>
       </div>
     </form>
   </dialog>
