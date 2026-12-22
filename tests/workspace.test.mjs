@@ -212,6 +212,29 @@ test("deleting a row that removes the scrollbar keeps the view across an unchang
   assert.equal(events.size,0);
 });
 
+test("live updates reuse chart instances until the layout or series identities change", () => {
+  const source = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
+  const first = {}, second = {}, calls = [];
+  const cards = [first,second];
+  const content = {querySelectorAll:() => cards};
+  const mountedPanels = new WeakMap([
+    [first,{updateSeries:() => { calls.push("loss"); return true; }}],
+    [second,{updateSeries:() => { calls.push("accuracy"); return true; }}]
+  ]);
+  const view = createContext({mountedLayout:"workspace",mountedPanels,state:{tab:"workspace"},
+    syncHeader:() => calls.push("header")});
+  runInContext(source.slice(source.indexOf("function refreshGrid("),source.indexOf("function render(")),view);
+  assert.equal(view.refreshGrid(content,"workspace"),true);
+  assert.deepEqual(calls,["loss","accuracy","header"]);
+  calls.length = 0;
+  assert.equal(view.refreshGrid(content,"different metrics"),false);
+  assert.deepEqual(calls,[]);
+  mountedPanels.get(second).updateSeries = () => false;
+  assert.equal(view.refreshGrid(content,"workspace"),false);
+  cards.length = 0;
+  assert.equal(view.refreshGrid(content,"workspace"),false);
+});
+
 test("removing a chart disposes it once and keeps its siblings mounted", () => {
   let removed=0;
   const count={}, props=new Map();
@@ -220,7 +243,7 @@ test("removing a chart disposes it once and keeps its siblings mounted", () => {
     style:{setProperty:(key,v)=>props.set(key,v)}};
   const card={parentElement:grid,isConnected:true,remove(){this.isConnected=false;grid.childElementCount--;}};
   const sibling=()=>assert.fail("unrelated chart disposed"),dispose=()=>removed++;
-  ui.panelDisposers=new WeakMap([[card,dispose]]);
+  ui.mountedPanels=new WeakMap([[card,{dispose}]]);
   ui.disposers=[sibling,dispose];
   ui.state={tab:"workspace",data:new Map(),hiddenPanels:new Set(["a"]),calculations:new Map(),derived:new Map()};
   const tray={querySelector:()=>({}),setAttribute(){}};

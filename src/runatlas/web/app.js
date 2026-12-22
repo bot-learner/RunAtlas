@@ -91,13 +91,14 @@ const selected = () => state.runs.filter(r => state.focus ? state.focus === r.id
 const current = () => selected()[0] || state.runs[0];
 const url = id => "/api/projects/" + state.project + "/runs" + (id ? "/" + id : "");
 const disposers = [];
-const panelDisposers = new WeakMap();
+const mountedPanels = new WeakMap();
+let mountedLayout;
 
 function mountPanel(grid, key) {
-  const {root,dispose} = card(key);
-  grid.append(root);
-  panelDisposers.set(root,dispose);
-  disposers.push(dispose);
+  const panel = card(key);
+  grid.append(panel.root);
+  mountedPanels.set(panel.root,panel);
+  disposers.push(panel.dispose);
 }
 
 // Only the grid card and its expanded view share a zoom. Other charts keep their canvases.
@@ -333,18 +334,15 @@ async function refresh(force = false, pinChange = null) {
     if (summary) state.summary = summary;
     const redraw = changed || dirty || force || fresh.length || summary || gpuUpdated || (projectsChanged && state.tab === "project");
     const animatePin = pinChange?.project === id ? prepareRunPin(pinChange) : null;
-    if (redraw) showRuns();
+    if (redraw) showRuns({refreshData:true});
     const resource = $("content").firstElementChild;
     if (resource?.reload && resource.classList.contains(state.tab) && resource.dataset.path === url(state.focus)) {
       if (redraw) syncHeader();
       // Console and file changes do not necessarily change the metrics revision.
       await resource.reload(force);
       if (generation !== state.generation) return;
-    } else if (redraw && state.tab === "gpu" && !force && !gpuUpdated && gpuHistory?.cards.size) {
-      // Updates to training steps do not invalidate the GPU charts.
-      syncHeader();
     } else if (redraw) {
-      render();
+      render({refreshData:true});
     } else if (state.tab === "project") refreshProjectTimes();
     animatePin?.();
     restoreScroll(view);
@@ -385,7 +383,8 @@ function status(r) {
   badge.prepend(icon(r.status));
   return badge;
 }
-function showRuns() {
+let displayedRuns;
+function showRuns({refreshData = false} = {}) {
   const matches = matchingRuns();
   const page = runPage(matches,state.runPage,state.pageSize);
   state.runPage = page.page;
@@ -413,6 +412,15 @@ function showRuns() {
     }
     changeSelection();
   };
+  // A new step only changes the sidebar tooltip. Keep the focused/hovered
+  // row in place unless the visible list or its controls actually changed.
+  const rows = !state.batch && list.length ? JSON.stringify([state.project,state.pinLimitReached,
+    list.map(r => [r.id,r.name,r.notes,r.status,r.pinned_at,state.chosen.has(r.id),state.colors.get(r.id)])]) : null;
+  if (refreshData && rows && rows === displayedRuns) {
+    $("runs").querySelectorAll(".run-name").forEach((label,i) => { label.title = runLabelTitle(list[i]); });
+    return;
+  }
+  displayedRuns = rows;
   $("runs").replaceChildren(...list.map(r => {
     const checked = state.chosen.has(r.id);
     const row = el("div", "run" + (checked ? " selected" : ""));
@@ -472,7 +480,9 @@ function seriesFor(key, panel, previous) {
     const opts = effectiveSmoothing(panel, run.id, sparse);
     const relative = state.tab !== "gpu" && $("axis").value === "relative";
     const old = previous?.[series.length];
-    const reuse = old?.points === points && old.relative === relative && old.mode === opts.mode && old.strength === opts.strength;
+    // GPU history appends to the same points array between polls.
+    const reuse = old?.points === points && old.data.length === points.length &&
+      old.relative === relative && old.mode === opts.mode && old.strength === opts.strength;
     series.push({id:run.id, name:run.name, color:panel?.colors.get(run.id) ?? lineColor(run.id),
       startedAt:run.metadata?.started_at, created:run.created,
       mode:opts.mode, original:opts.original, label:smoothingLabel(opts),
@@ -528,23 +538,27 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     left.append(pin);
   }
   const stats = el("div", "metric-values");
+  const compactLegend = !gpu && series.length > 1;
+  stats.classList.toggle("comparison-legend", compactLegend);
   function updateStat(value,line) {
     const end = line.data.at(-1);
     value.title = line.name + " · " + tr(gpu ? "gpuElapsed" : "step") + " " + end.step + "\n" + tr("original") + " " + end.value + "\n" + line.label +
       " · " + end.avg + "\n" + tr("editLine");
     setCurveColor(value, line.color);
-    value.lastChild.nodeValue = numberText(end.avg);
+    value.lastChild.textContent = numberText(end.avg);
   }
-  for (const line of series) {
+  function legendItem(line, full = false) {
     const value = el("button", "stat");
     value.type = "button";
     value.onclick = () => preview ? chooseRun(line.id) : editPanel(key, line.id);
     value.setAttribute("aria-label", line.name + " · " + tr("editLine"));
-    const label = !preview && series.length > 1 && line.name.length > 14 ? "…" + line.name.slice(-11) : line.name;
-    value.append(el("i"), el("span", "legend-name", label), document.createTextNode(""));
+    const label = !full && compactLegend && line.name.length > 18 ? line.name.slice(0,7) + "…" + line.name.slice(-8) : line.name;
+    value.append(el("i"), el("span", "legend-name", label), el("span", "legend-value"));
     updateStat(value,line);
-    stats.append(value);
+    return value;
   }
+  const statItems = series.map(line => legendItem(line));
+  stats.append(...statItems);
   const plot = el("div","plot");
   const base = el("canvas"), cursor = el("canvas","cursor"), tip = el("div","tip");
   const instructions = tr("zoomHelp");
@@ -583,24 +597,46 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   if (!preview) setupResize(root, key);
   const chart = drawChart(plot, series, initialZoom, zoom, panel?.axes, Boolean(preview));
   right.append(chartExportButton(chart, panelName(key), !series.length, xLabel.textContent));
+  function openLegend(event) {
+    const anchor = event.currentTarget;
+    const menu = el("div","popup legend-menu");
+    menu.popover = "auto";
+    menu.setAttribute("role","menu");
+    menu.setAttribute("aria-label",tr("allLines"));
+    const heading = el("div","row menu-heading");
+    heading.append(el("strong","",tr("allLines") + " (" + series.length + ")"), el("span","",tr("latest")));
+    const items = series.map((line,i) => {
+      const item = legendItem(line,true);
+      item.setAttribute("role","menuitem");
+      item.classList.toggle("muted",statItems[i].classList.contains("muted"));
+      item.onpointerenter = item.onfocus = () => chart.highlight(line.id);
+      item.onclick = () => {
+        menu.hidePopover();
+        anchor.focus({preventScroll:true});
+        statItems[i].click();
+      };
+      return item;
+    });
+    menu.append(heading,...items);
+    menu.onbeforetoggle = e => { if (e.newState === "closed") chart.highlight(state.hover); };
+    showChartMenu(anchor,menu,items);
+  }
+  const legend = compactLegend && series.length > 2 ? fitLegend(head,stats,statItems,openLegend) : null;
   function highlight() {
     chart.highlight(state.hover);
     for (const [i,line] of series.entries()) {
-      const item = stats.children[i];
+      const item = statItems[i];
       item.classList.toggle("highlighted",line.id === state.hover);
       item.classList.toggle("dimmed",!!state.hover && line.id !== state.hover);
     }
   }
-  if (!preview) {
-    if (gpu) {
-      for (const [i,line] of series.entries()) {
-        stats.children[i].onpointerenter = () => chart.highlight(line.id);
-        stats.children[i].onpointerleave = () => chart.highlight("");
-      }
-    } else {
-      hoverEvents.addEventListener("highlight",highlight);
-      if (state.hover) highlight();
-    }
+  for (const [i,line] of series.entries()) {
+    statItems[i].onpointerenter = () => chart.highlight(line.id);
+    statItems[i].onpointerleave = () => chart.highlight(gpu ? "" : state.hover);
+  }
+  if (!preview && !gpu) {
+    hoverEvents.addEventListener("highlight",highlight);
+    if (state.hover) highlight();
   }
   function controls(range) {
     activeZoom = range;
@@ -611,7 +647,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     scope.value = range?.runId || "";
     scope.title = scope.selectedOptions[0]?.textContent || "";
     for (const [i,line] of series.entries()) {
-      stats.children[i].classList.toggle("muted", Boolean(range?.runId && line.id !== range.runId));
+      statItems[i].classList.toggle("muted", Boolean(range?.runId && line.id !== range.runId));
     }
   }
   controls(initialZoom);
@@ -620,20 +656,27 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     chart.setZoom(detail);
   }
   zoomEvents.addEventListener(key, update);
-  function redrawPreview(editingAxes) {
+  function updateSeries(editingAxes = false) {
     const next = seriesFor(key, panel, series);
-    if (next.length !== series.length || next.some((line,i) => line.id !== series[i].id)) return false;
+    if (next.length !== series.length || next.some((line,i) =>
+      line.id !== series[i].id || line.name !== series[i].name)) return false;
+    if (!preview) {
+      if (panel !== state.panels.get(key) || (activeZoom ?? null) !== (state.zoom.get(key) ?? null)) return false;
+      if (next.every((line,i) => line.data === series[i].data && line.color === series[i].color &&
+          line.startedAt === series[i].startedAt && line.created === series[i].created)) return true;
+    }
     if (editingAxes && (!axisPreview || panel.axes !== previousAxes)) controls(null);
     axisPreview = editingAxes;
-    previousAxes = panel.axes;
+    previousAxes = panel?.axes;
     series = next;
-    series.forEach((line,i) => updateStat(stats.children[i],line));
+    series.forEach((line,i) => updateStat(statItems[i],line));
     updateLabel();
-    chart.replaceSeries(series, panel.axes, activeZoom);
+    chart.replaceSeries(series, panel?.axes, activeZoom);
     return true;
   }
   let previousAxes = panel?.axes;
-  return {root,redrawPreview,dispose() {
+  return {root,updateSeries,dispose() {
+    legend?.disconnect();
     hoverEvents.removeEventListener("highlight",highlight);
     zoomEvents.removeEventListener(key, update);
     chart.dispose();
@@ -866,10 +909,35 @@ function renderTable() {
   }
   $("content").append(table);
 }
-function render() {
-  while (disposers.length) disposers.pop()();
-  if (["workspace","charts"].includes(state.tab)) pruneMetrics();
+function refreshGrid(content,layout) {
+  if (!layout || layout !== mountedLayout) return false;
+  const cards = [...content.querySelectorAll(".card")];
+  if (!cards.length || !cards.every(root => mountedPanels.get(root)?.updateSeries())) return false;
+  if (state.tab === "gpu") updateGpuSummary(content.querySelector(".gpu-summary"),current());
+  syncHeader();
+  return true;
+}
+
+function render({refreshData = false} = {}) {
   const content = $("content");
+  const charts = ["workspace","charts"].includes(state.tab);
+  const gpu = state.tab === "gpu";
+  let keys, layout;
+  if (charts || gpu) {
+    if (charts) {
+      pruneMetrics();
+      rebuildCalculations();
+      const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
+      keys = [...state.calculations.keys(), ...metrics];
+    } else keys = gpuPanelKeys();
+    // Data updates must not tear down the painted canvases. Rebuild only when
+    // the view, available panels or lines have changed.
+    layout = JSON.stringify([state.project,state.tab,state.focus,selected().map(r => r.id),
+      $("find-metric").value,keys,[...hiddenInView()],[...state.folded]]);
+    if (refreshData && refreshGrid(content,layout)) return;
+  }
+  mountedLayout = layout;
+  while (disposers.length) disposers.pop()();
   // Keep the old chart grid in place until its replacement is ready. A layout
   // pass on an empty workspace would clamp the document scroll position to 0.
   if (!["workspace","charts","gpu"].includes(state.tab)) content.replaceChildren();
@@ -879,7 +947,7 @@ function render() {
   if (!state.runs.length) return empty(tr("firstRun"), tr("firstHelp"), true);
   if (state.tab === "table") return renderTable();
   if (!selected().length) return empty(tr("chooseRuns"), tr("chooseHelp"));
-  if (state.tab === "gpu") return renderGpu(content);
+  if (gpu) return renderGpu(content,keys);
   if (state.tab === "logs") return showLogs(content, url(state.focus));
   if (state.tab === "files") return showFiles(content, url(state.focus));
   if (state.tab === "overview") {
@@ -892,9 +960,6 @@ function render() {
     }
     return;
   }
-  rebuildCalculations();
-  const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
-  const keys = [...state.calculations.keys(), ...metrics];
   const filt = $("find-metric").value.trim().toLowerCase();
   const groups = panelSections(keys, filt, state.panelOrder, state.panelGroups, state.pins, panelName, state.groupOrder, state.hiddenPanels);
   updateLayoutReset();

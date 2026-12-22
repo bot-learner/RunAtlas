@@ -268,28 +268,7 @@ function chartExportButton(chart, title, disabled=false, axisLabel) {
       return item;
     });
     menu.append(el("div","menu-heading",tr("exportChart")),...items);
-    // Keep the popover inside its owning dialog when exporting an editor preview.
-    anchor.after(menu);
-    bindMenuKeys(menu,items,anchor);
-    const close = () => menu.hidePopover();
-    menu.ontoggle = e => {
-      if (e.newState !== "closed") return;
-      document.removeEventListener("scroll",close,true);
-      window.removeEventListener("resize",close);
-      anchor.setAttribute("aria-expanded","false");
-      menu.remove();
-    };
-    menu.showPopover({source:anchor});
-    anchor.setAttribute("aria-expanded","true");
-    const rect = anchor.getBoundingClientRect();
-    const left = Math.min(rect.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8);
-    const top = rect.bottom + menu.offsetHeight + 12 > innerHeight
-      ? rect.top-menu.offsetHeight-5 : rect.bottom+5;
-    menu.style.left = Math.max(8,left)+"px";
-    menu.style.top = Math.max(8,top)+"px";
-    items[0].focus({preventScroll:true});
-    document.addEventListener("scroll",close,true);
-    window.addEventListener("resize",close);
+    showChartMenu(anchor,menu,items);
   }
   return anchor;
 }

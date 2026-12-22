@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://bot-learner.github.io/RunAtlas/"><img src="skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="在线体验 RunAtlas 交互演示"></a><br>
-  <sub>3 个项目 &nbsp;·&nbsp; 15 条模拟实验 &nbsp;·&nbsp; <a href="demo/README.zh-CN.md">在本地运行</a></sub>
+  <a href="https://bot-learner.github.io/RunAtlas/" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="在线体验 RunAtlas 交互演示"></a><br>
+  <sub>3 个项目 &nbsp;·&nbsp; 15 条模拟实验 &nbsp;·&nbsp; <a href="demo/README.zh-CN.md">在本地运行</a><br>在 GitHub 上，按住 Ctrl 或 ⌘ 点击即可在新标签页打开。</sub>
 </p>
 
 <p align="center">

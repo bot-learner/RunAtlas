@@ -19,7 +19,7 @@ Python 包包含网页、服务端和训练 SDK。在你的 Python 环境中从 
 python -m pip install runatlas
 ```
 
-如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.0-py3-none-any.whl`。
+如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.1-py3-none-any.whl`。
 
 ### 在本地使用
 
@@ -129,7 +129,7 @@ runatlas status
 no_proxy=127.0.0.1 python -m pip install --upgrade --no-index --find-links http://127.0.0.1:5093/sdk/ runatlas
 ```
 
-第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.0-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
+第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.1-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
 
 ### 2. 验证第一条曲线
 
@@ -176,7 +176,7 @@ RunAtlas 按**训练进程所在的机器**选择采集方式。用 Mac 打开�
 Windows PowerShell 用户可以从「快速上手」下载安装包，在下载目录执行以下命令。仅在自动查找失败时设置最后一行，路径需按实际安装位置调整。
 
 ```powershell
-python -m pip install --upgrade .\runatlas-0.8.0-py3-none-any.whl
+python -m pip install --upgrade .\runatlas-0.8.1-py3-none-any.whl
 runatlas login --url http://127.0.0.1:5093
 runatlas status
 $env:RUNATLAS_NVIDIA_SMI = 'C:\Windows\System32\nvidia-smi.exe'
@@ -504,6 +504,7 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 
 - 「我的工作区」标题栏和图表搜索栏固定在黑色顶栏下方。向下浏览时仍可搜索图表、调整布局和还原已收起的面板。
 - 点击左侧眼睛图标叠加或隐藏曲线。点击实验名称旁的色点可选择 12 种[预设颜色](../assets/run-colors.png)或自定义颜色。该颜色用于这个实验在各张图表中的曲线，单独设置了颜色的曲线保留自己的配色。
+- 对比多个实验时，图例按面板宽度居中排列，最多显示两行。点击「+N」可查看全部曲线的完整名称和最新值，选中一条可单独设置平滑。收起的图例不影响曲线绘制或导出。鼠标移到图中可对比指定位置的数值。
 - 多个实验的曲线重叠时，开始时间越晚的实验显示在越上层。缺少开始时间时使用创建时间。置顶和列表排序不改变图层。悬停高亮会临时将对应曲线放到最上层，移开后恢复。导出图片沿用默认图层顺序。
 - 预设曲线颜色会随主题自动调整。浅色背景配较深的线，灰黑色背景配较浅的线。图例、色点和框选标记同步切换。自定义颜色在两种主题中保持相同的色值。旧版保存的色值如果与某个旧预设完全一致，按该预设处理。
 - [项目导航](../assets/project-tabs.png)显示 Project、Workspace 和 Runs。点击 Project 或顶部项目名旁的立方体打开项目概览。点击某条实验名称后，左栏切换为[单条实验导航](../assets/run-path.png)，可在 Overview、Charts、GPU、Logs、Files 之间切换。左上角路径显示项目、实验和当前页面。手机上项目导航在左上角菜单内，单条实验导航横排在顶栏下方。

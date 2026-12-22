@@ -1,6 +1,6 @@
 # RunAtlas Python API
 
-适用于 RunAtlas 0.8.0。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
+适用于 RunAtlas 0.8.1。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
 
 [创建实验](#创建实验) · [记录数据](#记录数据) · [状态与续训](#状态与续训) · [离线补传](#离线补传) · [查询已有实验](#查询已有实验)
 

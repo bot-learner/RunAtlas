@@ -345,6 +345,7 @@ const messages = {
   zoomHelp: ["Drag a box to zoom. Start on a line to isolate it or in empty space to compare. Double-click to restore the panel range. Esc cancels a drag.","拖出矩形放大。从曲线上起拖可单独看这条线，从空白处起拖可对比多条线。双击恢复本图设定的范围，按 Esc 取消框选。","拖曳矩形放大。從曲線上開始拖曳可單獨查看該線，從空白處開始可比較多條線。按兩下還原本圖設定的範圍，按 Esc 取消框選。","ドラッグで範囲を拡大します。曲線上から始めるとその線のみ表示し、余白から始めると複数の線を比較できます。ダブルクリックでリセット、Esc で選択を中止します。"],
   zoomScope: ["Curves in selection","框选范围内显示的曲线","框選範圍內顯示的曲線","選択範囲の曲線"],
   allLines: ["All curves","全部曲线","所有曲線","すべての曲線"],
+  moreLines: ["{n} more · Show all curves","另有 {n} 条，查看全部曲线","另有 {n} 條，查看所有曲線","ほか {n} 本の曲線を含めてすべて表示"],
   noLine: ["No curves in this area","选区内没有曲线","選取範圍內沒有曲線","選択範囲に曲線がありません"],
   original: ["Raw","原始值","原始值","元の値"],
 

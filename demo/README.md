@@ -1,6 +1,6 @@
 <p align="center">
   <img src="../skills/runatlas/assets/runatlas.svg" width="260" alt="RunAtlas"><br>
-  <strong><a href="https://bot-learner.github.io/RunAtlas/">Open the live demo ↗</a></strong> · 3 projects · 15 simulated runs · <a href="README.zh-CN.md">中文</a>
+  <strong><a href="https://bot-learner.github.io/RunAtlas/" target="_blank" rel="noopener noreferrer">Open the live demo ↗</a></strong> · 3 projects · 15 simulated runs · <a href="README.zh-CN.md">中文</a>
 </p>
 
 ## Preview locally
@@ -12,7 +12,7 @@ python demo/build.py --serve --port 5094
 ```
 
 <p align="center">
-  <a href="http://127.0.0.1:5094/"><img src="../skills/runatlas/assets/demo-button.svg" width="320" alt="Open the local RunAtlas demo"></a><br>
+  <a href="http://127.0.0.1:5094/" target="_blank" rel="noopener noreferrer"><img src="../skills/runatlas/assets/demo-button.svg" width="320" alt="Open the local RunAtlas demo"></a><br>
   <sub>On a remote machine, forward port 5094 first. Press Ctrl+C in the terminal to stop the preview.</sub>
 </p>
 

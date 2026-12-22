@@ -126,7 +126,7 @@ function editPanel(key, initialRun = "") {
       frame = 0;
       if (!dialog.open) return;
       // Keep both canvas layers mounted while the slider is moving.
-      if (panel?.redrawPreview(axisPreview)) return;
+      if (panel?.updateSeries(axisPreview)) return;
       panel?.dispose();
       panel = card(key, {preview:draft, axisPreview, chooseRun(id) {
         scope.value = id;

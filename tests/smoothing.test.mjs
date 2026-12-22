@@ -122,6 +122,14 @@ test("moving a line's weight reuses unchanged traces and invalidates stale point
   points.b = [[4,4],[6,6],[7,10]];
   const fresh = ui.seriesFor("loss",draft,next);
   assert.equal(fresh[1].data.length,3);
+  // GPU sampling extends the existing array, unlike a metrics response.
+  ui.state.tab = "gpu";
+  points.b.push([8,12]);
+  const appended = ui.seriesFor("loss",draft,fresh);
+  assert.equal(appended[1].data.at(-1).step,8);
+  assert.equal(appended[1].data.at(-1).value,12);
+  assert.equal(appended[0].data,fresh[0].data);
+  ui.state.tab = "workspace";
   relative = true;
   assert.equal(ui.seriesFor("loss",draft,fresh)[0].data[0].x,0);
 });

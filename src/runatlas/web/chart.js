@@ -8,6 +8,75 @@ function numberText(value) {
   return Number(value.toPrecision(5)).toString();
 }
 
+// Fit whole labels in two rows. Only reserve space for +N if a third row is needed.
+function legendLayout(widths, available, gap, more) {
+  let row = 1, used = 0, withMore = 0, count = widths.length;
+  for (const [index, width] of widths.entries()) {
+    const item = Math.min(width, available);
+    if (used && used + gap + item > available) {
+      if (row === 2) {
+        count = withMore;
+        break;
+      }
+      row++;
+      used = 0;
+    }
+    used += (used ? gap : 0) + item;
+    if (row === 1 || used + gap + more <= available) withMore = index + 1;
+  }
+  if (row === 1) return {count, width:available};
+
+  // Find the narrowest two-row arrangement in the original run order.
+  // Centering that block keeps one short label from dangling on its own.
+  const shown = widths.slice(0,count);
+  if (count < widths.length) shown.push(more);
+  let right = shown.reduce((sum,w) => sum + w + gap, 0) - gap;
+  let left = 0, width = available;
+  for (const item of shown) {
+    left += (left ? gap : 0) + item;
+    right -= item + gap;
+    width = Math.min(width, Math.max(left,right));
+    if (left >= right) break;
+  }
+  return {count, width};
+}
+
+function fitLegend(head, stats, items, open) {
+  const more = button("", "legend-more", open);
+  more.setAttribute("aria-haspopup","menu");
+  more.setAttribute("aria-expanded","false");
+  more.hidden = true;
+  const reserved = 22 + 8 * String(items.length).length;
+  more.style.width = reserved + "px";
+  stats.append(more);
+  stats.classList.add("measuring");
+  // The header spans the same width without being resized by legend wrapping.
+  // Compact labels don't include changing metric values, so measure them once.
+  let widths, gap;
+  const observer = new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (!width) return;
+    if (!widths) {
+      // Measure layout pixels, independent of the editor's opening scale animation.
+      widths = items.map(item => Math.ceil(parseFloat(getComputedStyle(item).width)));
+      gap = parseFloat(getComputedStyle(stats).columnGap);
+      stats.classList.remove("measuring");
+    }
+    const layout = legendLayout(widths,width,gap,reserved);
+    stats.style.maxWidth = layout.width + "px";
+    const count = layout.count;
+    const n = items.length - count;
+    if (more.textContent === "+" + n) return;
+    items.forEach((item,i) => { item.hidden = i >= count; });
+    more.hidden = !n;
+    more.textContent = "+" + n;
+    more.title = tr("moreLines",{n});
+    more.setAttribute("aria-label",more.title);
+  });
+  observer.observe(head);
+  return observer;
+}
+
 function smooth(points, mode, strength, relative) {
   if (!points.length) return [];
   let avg = points[0][1], sum = 0;
@@ -210,7 +279,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
   let layers;
   const [base, cursor] = box.querySelectorAll("canvas");
   const tooltip = box.querySelector(".tip"), badge = box.querySelector(".zoom-range");
-  let frame, drag = null, zoom = initialZoom, animation = 0;
+  let frame, pointer, drag = null, zoom = initialZoom, animation = 0;
   let hover = "", onScreen = false;
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   function measure() {
@@ -428,7 +497,16 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     animation = requestAnimationFrame(tick);
   }
   const redraw = () => setZoom(zoom, false);
-  const observer = new ResizeObserver(redraw);
+  // ResizeObserver runs before paint. On a new grid, draw nearby cards in
+  // that first frame rather than waiting for the first intersection event.
+  const observer = new ResizeObserver(() => {
+    if (!onScreen) {
+      const rect = box.getBoundingClientRect();
+      if (rect.bottom < -250 || rect.top > innerHeight + 250) return;
+    }
+    redraw();
+  });
+  observer.observe(box);
   const visibility = new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
     if (entry.isIntersecting) {
@@ -453,6 +531,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
   }
   base.onpointerdown = e => {
     if (!onZoom || !frame || drag || e.button !== 0 || !e.isPrimary) return;
+    pointer = null;
     if (animation) setZoom(zoom, false);
     const point = local(e);
     const runId = zoom?.runId || (point.inside && series.length > 1 ? lineAt(layers, frame, point) : null);
@@ -487,6 +566,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       return;
     }
     if (!point.inside || document.body.classList.contains("sorting")) return;
+    pointer = e;
     const pos = fromX(x);
     overlay.strokeStyle = getComputedStyle(box).getPropertyValue("--axis");
     overlay.setLineDash([4, 3]);
@@ -520,17 +600,20 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     window.removeEventListener("keydown", escape);
     frame.clear();
     if (rect) onZoom(rect.range);
-    else label(zoom);
+    else redraw();
   };
   base.onpointercancel = base.onlostpointercapture = e => {
-    if (drag?.pointerId === e.pointerId) cancelDrag();
+    if (drag?.pointerId === e.pointerId) redraw();
   };
-  base.onpointerleave = () => { if (!drag) frame?.clear(); };
+  base.onpointerleave = () => {
+    pointer = null;
+    if (!drag) frame?.clear();
+  };
   base.ondblclick = () => { if (zoom) onZoom?.(null); };
   function escape(e) {
     if (drag && e.key === "Escape") {
       e.preventDefault();
-      cancelDrag();
+      redraw();
     }
   }
   function highlight(id) {
@@ -541,11 +624,21 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
   function snapshot() {
     return {domain:layout(), zoom, series:series.filter(visible)};
   }
-  function replaceSeries(next, bounds, range) {
+  function replaceSeries(next, bounds = {}, range) {
     series = next;
     axes = bounds;
     measure();
+    // A request started before pointerdown can finish mid-drag. Finish the
+    // selection in the original coordinates, then paint the latest samples.
+    if (drag) return;
+    if (!preview && !onScreen) {
+      zoom = range;
+      discardCache();
+      return;
+    }
+    const compare = pointer && !tooltip.hidden;
     setZoom(range, false);
+    if (compare) base.onpointermove(pointer);
   }
   return {setZoom, highlight, snapshot, replaceSeries, dispose() {
     window.removeEventListener("keydown", escape);

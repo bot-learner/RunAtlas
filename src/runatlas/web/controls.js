@@ -23,7 +23,7 @@ function canRefresh() {
   if (document.documentElement?.classList.contains("revealing")) return false;
   if (globalThis.CSS?.supports("selector(select:open)") && document.querySelector("select:open")) return false;
   return state.auto && !document.hidden && !document.body?.classList.contains("sorting") && !document.querySelector(
-    "dialog[open], #page-options:popover-open, #run-menu:popover-open, .chart-menu:popover-open"
+    "dialog[open], .plot canvas:active, #page-options:popover-open, #run-menu:popover-open, .chart-menu:popover-open, .legend-menu:popover-open"
   ) && document.activeElement?.tagName !== "TEXTAREA";
 }
 
@@ -254,12 +254,16 @@ function runPinButton(run) {
   return pin;
 }
 
+function runLabelTitle(run) {
+  return [run.name, tr(run.status), tr("step") + " " + run.last_step].join(" · ");
+}
+
 // Both the sidebar and table operate on the immutable run ID, even when names are identical.
 function appendRunLabel(row, container, run) {
   row.dataset.id = run.id;
   const label = button(run.name, "run-name", () => openRun(run.id));
   label.replaceChildren(el("span", "run-text", run.name));
-  label.title = [run.name, tr(run.status), tr("step") + " " + run.last_step].join(" · ");
+  label.title = runLabelTitle(run);
   const notes = run.notes.trim();
   if (notes) {
     const preview = el("span", "run-note", notes);
@@ -322,6 +326,36 @@ function showRunMenu(run, anchor, event) {
   menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + "px";
   menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + "px";
   items[0].focus({preventScroll:true});
+}
+
+function showChartMenu(anchor, menu, items) {
+  // Keep the popover inside its owning dialog when exporting an editor preview.
+  anchor.after(menu);
+  bindMenuKeys(menu,items,anchor);
+  const close = event => {
+    if (event.type === "scroll" && menu.contains(event.target)) return;
+    if (menu.matches(":popover-open")) menu.hidePopover();
+  };
+  menu.ontoggle = e => {
+    if (e.newState !== "closed") return;
+    document.removeEventListener("scroll",close,true);
+    window.removeEventListener("resize",close);
+    anchor.setAttribute("aria-expanded","false");
+    menu.remove();
+  };
+  menu.showPopover({source:anchor});
+  anchor.setAttribute("aria-expanded","true");
+  const rect = anchor.getBoundingClientRect();
+  const left = Math.min(rect.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8);
+  const below = innerHeight - rect.bottom - 13, above = rect.top - 13;
+  const up = menu.offsetHeight > below && above > below;
+  if (menu.offsetHeight > Math.max(above,below)) menu.style.maxHeight = Math.max(above,below) + "px";
+  const top = up ? rect.top-menu.offsetHeight-5 : rect.bottom+5;
+  menu.style.left = Math.max(8,left)+"px";
+  menu.style.top = Math.max(8,top)+"px";
+  items[0].focus({preventScroll:true});
+  document.addEventListener("scroll",close,true);
+  window.addEventListener("resize",close);
 }
 
 function bindMenuKeys(menu, items, anchor) {

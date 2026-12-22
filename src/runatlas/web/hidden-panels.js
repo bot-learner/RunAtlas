@@ -134,12 +134,12 @@ function animateRestored(keys, origin) {
 
 // Keep the other charts mounted, including their canvases and scroll anchors.
 function detachPanel(card) {
-  const dispose = panelDisposers.get(card);
+  const dispose = mountedPanels.get(card)?.dispose;
   const index = disposers.indexOf(dispose);
   if (index < 0 || !card?.isConnected) return render();
   const grid = card.parentElement;
   disposers.splice(index,1);
-  panelDisposers.delete(card);
+  mountedPanels.delete(card);
   dispose();
   card.remove();
   const section = grid.closest(".panel-group");
@@ -216,6 +216,9 @@ function hidePanel(key,card) {
     setPref("hiddenPanels",[...hidden]);
   }
   releasePanelSpace?.();
+  // A restore may fetch data before another render. Its previous layout
+  // signature no longer represents the grid after this card is detached.
+  mountedLayout = null;
   detachPanel(card);
   preservePanelScroll(scrollX,scrollY);
   if (from?.width && from.bottom > 0 && from.top < innerHeight) flyToTray(card,from);
