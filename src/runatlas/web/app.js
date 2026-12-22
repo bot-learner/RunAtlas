@@ -185,6 +185,7 @@ function message(text) {
   $("alert").hidden = !text;
 }
 async function apiResponse(path, data, method = "PATCH", signal) {
+  if (globalThis.runatlasDemo) return runatlasDemo.request(path, data, data ? method : "GET", signal);
   const headers = accountHeaders();
   const options = {headers, signal};
   if (data) {
@@ -276,7 +277,7 @@ async function refresh(force = false, pinChange = null) {
     }
     if (force || changed || projectsChanged) {
       $("projects").replaceChildren(...projects.map(p => new Option(
-        p.name === p.id ? p.id : p.name + " · " + p.id, p.id)));
+        p.name === p.id || globalThis.runatlasDemo ? p.name : p.name + " · " + p.id, p.id)));
       $("projects").value = id;
     }
     const trashCount = projects.find(p => p.id === id)?.trash_count ?? 0;
@@ -673,7 +674,7 @@ function detail(r) {
 function empty(title, desc, guide = false) {
   const panel = el("div", "empty");
   const mark = new Image();
-  mark.src = "/mark.svg";
+  mark.src = "./mark.svg";
   panel.append(mark, el("h2","",title), el("p","",desc));
   if (guide) panel.append(el("pre", "", projectSnippet(state.project)),
     button(tr("guide"),"primary",() => openGuide()));
@@ -802,7 +803,7 @@ function syncHeader() {
   document.body.classList.toggle("project-view", overview);
   document.body.classList.toggle("workspace-view", state.tab === "workspace");
   const project = state.projects.find(p => p.id === state.project);
-  document.title = (project?.name || tr("projects")) + " · RunAtlas";
+  document.title = (project?.name || tr("projects")) + " · " + (globalThis.runatlasDemo?.title || "RunAtlas");
   if ($("guide").open && $("guide").dataset.project !== state.project) $("guide").close();
   document.body.classList.toggle("focused", focused);
   document.body.classList.toggle("table-view", state.tab === "table");
@@ -1005,4 +1006,5 @@ $("columns").onchange = () => { setPref("cols", $("columns").value); render(); }
 $("find-metric").oninput = render;
 $("reset-order").onclick = resetLayout;
 $("axis").onchange = () => { state.zoom.clear(); render(); };
-startAccounts();
+if (globalThis.runatlasDemo) runatlasDemo.start();
+else startAccounts();

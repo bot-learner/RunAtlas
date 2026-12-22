@@ -38,6 +38,7 @@ async function downloadFile(path, filename) {
   a.download = filename;
   a.href = path;
   try {
+    if (globalThis.runatlasDemo) return downloadBlob(await api(path, null, true), filename);
     // Cookie sessions can stream native downloads straight to disk. Legacy tokens need a header.
     if (accountHeaders().Authorization) {
       if (window.showSaveFilePicker) {
@@ -395,6 +396,11 @@ function showFiles(content, path) {
     error.textContent = failures.join("\n");
     if (root.isConnected) await load();
     else if (failures.length) message(error.textContent);
+  }
+  if (globalThis.runatlasDemo) {
+    upload.hidden = hint.hidden = true;
+    root.ondragover = root.ondrop = event => event.preventDefault();
+    return load();
   }
   input.onchange = () => post([...input.files]);
   root.ondragover = e => { e.preventDefault(); table.classList.add("drag"); };

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="258" height="58" viewBox="0 0 258 58" role="img" aria-labelledby="title">
+  <title id="title">进入交互演示</title>
+  <defs>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2=".65">
+      <stop stop-color="#ffdc76"/>
+      <stop offset=".6" stop-color="#ffc338"/>
+      <stop offset="1" stop-color="#ffb21a"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="4" width="256" height="52" rx="14" fill="#b36b00"/>
+  <rect x="1.5" y="1.5" width="255" height="51" rx="13.5" fill="url(#amber)" stroke="#eca30b"/>
+  <circle cx="31" cy="27" r="14" fill="#20252e"/>
+  <path fill="#ffda69" d="M28 20.4 38 27 28 33.6Z"/>
+  <text x="129" y="34" text-anchor="middle" letter-spacing="2" font-size="19" font-weight="700" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" fill="#191e26">进入交互演示</text>
+  <path d="M217 27h20m-8-8 8 8-8 8" fill="none" stroke="#20252e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

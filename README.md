@@ -1,41 +1,73 @@
-# <img src="src/runatlas/web/mark.svg" width="36" height="36" align="absmiddle" alt=""> RunAtlas: Track and compare ML runs locally
+<p align="center">
+  <img src="skills/runatlas/assets/runatlas.svg" width="390" alt="RunAtlas">
+</p>
 
-[简体中文](README.zh-CN.md) · [Documentation](skills/runatlas/references/usage.md) · [Python API](skills/runatlas/references/python-api.md) · [AI skill](skills/runatlas/SKILL.md) · [License](LICENSE)
+<p align="center">
+  <strong>Track and compare ML runs locally.</strong><br>
+  Log metrics, terminal output, and files in Python. Explore them on your own machine or server.
+</p>
 
-Log metrics, terminal output, and files from Python. Explore them in your browser while your data stays on your own machine or server.
+<p align="center">
+  <a href="demo/README.md"><img src="skills/runatlas/assets/demo-button.svg" width="320" alt="Try the interactive demo locally"></a><br>
+  <sub>3 projects &nbsp;·&nbsp; 15 simulated runs &nbsp;·&nbsp; <a href="http://127.0.0.1:5094/">Already running? Open ↗</a></sub>
+</p>
 
-**Built for AI coding assistants.** [Install the RunAtlas skill](#install-the-ai-skill-optional) and tell Codex what you want to track. It can choose the right API calls and edit your training script for you. No need to learn the API first. Try asking “Use `$runatlas` to log training loss every 10 steps and validation accuracy after each epoch.”
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="skills/runatlas/references/usage.md" title="Documentation">Docs</a> ·
+  <a href="skills/runatlas/references/python-api.md" title="Python API">API</a> ·
+  <a href="#install-the-ai-skill-optional">AI skill</a> ·
+  <a href="README.zh-CN.md">中文</a>
+</p>
 
-**Python 3.10+ · Zero third-party runtime dependencies.** The SDK and dashboard server use only the Python standard library. You can add RunAtlas to a training environment without changing the versions of your existing libraries.
+[![RunAtlas workspace showing run pinning, panel resizing, box zoom, dark mode, and chart export](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
 
-## Workspace preview
-
-[![RunAtlas demo showing the project overview, pinning a run, resizing a panel, box zoom, scrolling, and downloading a chart as SVG in dark mode](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
-
-*Pin the Baseline run, drag the accuracy panel to full width, and zoom in to compare three learning rate schedules. Click the animation to view it at full size.*
-
-## Features
-
-- **Track experiments.** Log metrics, hyperparameters, terminal output, and files. Cache updates offline and sync them later.
-- **Compare runs.** Hover over a run to highlight it across charts. Inspect individual points, zoom into a range, or set smoothing and axis limits per panel.
-- **Customize the workspace.** Drag, resize, or hide panels, build new charts from formulas, and switch between light and dark themes.
-- **Monitor hardware.** Track NVIDIA GPU utilization, memory, temperature, and power when `nvidia-smi` is available.
-- **Manage storage and export results.** See how much space metrics, logs, and files use. Export selected runs as CSV or ZIP and save charts as PNG, SVG, PDF, or JPG.
-
-### How RunAtlas relates to W&B
-
-The [Weights & Biases workspace](https://docs.coreweave.com/products/wandb/track/workspaces) inspired the RunAtlas interface. RunAtlas is an independent project that covers the core workflow of logging, comparing, and exporting runs. Compared with hosted W&B, it gives you more control over deployment. You choose the server, the port, and a storage directory for each project.
+<p align="center">
+  <em>Which learning rate schedule wins? Pin the baseline and zoom in on the last 100 steps.</em>
+</p>
 
 ## Quick start
 
-Install [RunAtlas from PyPI](https://pypi.org/project/runatlas/) in your Python environment and start the dashboard from any directory. You can use it without Docker or a cloud account.
+**Python 3.10+ · Zero third-party runtime dependencies · [MIT license](LICENSE)**
+
+Both the Python SDK and the dashboard server use only the standard library. Install [RunAtlas from PyPI](https://pypi.org/project/runatlas/) without changing your training dependencies. No Docker or cloud account required.
 
 ```bash
 python -m pip install runatlas
 runatlas serve --background
 ```
 
-Open [the dashboard](http://127.0.0.1:5093). By default, RunAtlas saves data in `./runatlas_data/` where you started the server. Use `runatlas stop` to stop it without deleting your data.
+Open [your dashboard](http://127.0.0.1:5093/). To see your first curves, run `runatlas demo --steps 20` or [log your own metrics](#example). Data stays in `./runatlas_data/` by default, even after you stop the server with `runatlas stop`.
+
+> **Using Codex?** [Install the RunAtlas skill](#install-the-ai-skill-optional) and describe what you want to track. Codex can choose the API calls and edit your training loop for you.
+>
+> “Use `$runatlas` to log training loss every 10 steps and validation accuracy after each epoch.”
+
+## Inside the workspace
+
+| Goal | What to try |
+| --- | --- |
+| **Compare runs** | Hover over a run to highlight its curves across panels. Drag to zoom, then double-click to reset. |
+| **Investigate a loss spike** | Check the terminal output and GPU charts for the same run. Track utilization, memory, temperature, and power with `nvidia-smi`. |
+| **Build a custom view** | Combine metrics with formulas. Resize or hide panels, switch themes, and set smoothing and axis bounds per chart. |
+| **Keep a record** | Save hyperparameters, notes, logs, and files together. Cache updates offline and sync them when the connection returns. |
+| **Share results** | Export selected runs as CSV or ZIP. Download a chart as PNG, SVG, PDF, or JPG. Check storage usage by data type. |
+
+## Example
+
+Save this as `example.py` and run `python example.py` to record three steps of sample training and validation loss.
+
+```python
+import runatlas
+
+with runatlas.init(project="vision-demo", name="Baseline", console=True) as run:
+    print(run.url)
+    for step, (train, val) in enumerate([(1.2, 1.3), (0.8, 0.9), (0.5, 0.7)], start=1):
+        run.log({"train/loss": train, "val/loss": val}, step=step)
+        print(f"step={step} train={train} val={val}")
+```
+
+Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the output from each step.
 
 ## Install the AI skill (optional)
 
@@ -69,21 +101,9 @@ cp -R skills/runatlas "$target/.agents/skills/"
 
 Start a new Codex session and mention `$runatlas` in your request.
 
-## Example
+## How RunAtlas relates to W&B
 
-Save this as `example.py` and run `python example.py` to record three steps of sample training and validation loss.
-
-```python
-import runatlas
-
-with runatlas.init(project="vision-demo", name="Baseline", console=True) as run:
-    print(run.url)
-    for step, (train, val) in enumerate([(1.2, 1.3), (0.8, 0.9), (0.5, 0.7)], start=1):
-        run.log({"train/loss": train, "val/loss": val}, step=step)
-        print(f"step={step} train={train} val={val}")
-```
-
-Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the output from each step.
+The [Weights & Biases workspace](https://docs.coreweave.com/products/wandb/track/workspaces) inspired the RunAtlas interface. RunAtlas is an independent project that covers the core workflow of logging, comparing, and exporting runs. Compared with hosted W&B, it gives you more control over deployment. You choose the server, the port, and a storage directory for each project.
 
 ## Acknowledgments
 

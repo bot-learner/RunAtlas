@@ -1,0 +1,80 @@
+/* Keep both demo actions in the dashboard's existing header slots. */
+.demo-badge, .demo-reset {
+  flex: none;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 550;
+  gap: 6px;
+}
+.demo-badge {
+  height: 24px;
+  padding: 0 9px;
+  color: #85eadb;
+  background: #133632;
+  border: 1px solid #22524d;
+  border-radius: 20px;
+}
+.demo-badge:hover {background:#1a4842}
+.demo-badge span:last-child {display:none}
+.demo-reset {
+  height: 30px;
+  color: var(--ink);
+  background: var(--control);
+  border: 1px solid var(--line);
+  padding: 0 10px;
+  border-radius: 6px;
+}
+.demo-reset:hover {background:var(--control-hover)}
+.demo-reset svg {width:15px;height:15px;transition:transform .25s}
+:root:not([data-motion=reduced]) .demo-reset:hover svg {transform:rotate(-45deg)}
+.demo-confirm {width:min(408px,92vw);padding:22px}
+.demo-confirm h2 {font-size:18px;margin:0;color:var(--strong)}
+.demo-confirm p {color:var(--subtle);line-height:1.6;margin:10px 0 22px}
+.demo-confirm .row {justify-content:flex-end;gap:8px}
+.demo-links {display:grid;gap:8px;margin:16px 0}
+.demo-links a {
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;
+  background:var(--paper);color:var(--strong);
+  border:1px solid var(--line);border-radius:7px;
+  font-weight:550;text-decoration:none;
+}
+.demo-links a:hover {background:var(--selected);border-color:var(--hover-border)}
+.demo-links a > svg {margin-left:auto;color:var(--teal)}
+@media(max-width:1240px) {
+  .demo-badge span:first-child {display:none}
+  .demo-badge span:last-child {display:inline}
+  .demo-reset {font-size:0;gap:0;width:30px;padding:0;justify-content:center}
+}
+@media(max-width:1050px) {
+  header {gap:5px}
+  header .language {width:30px;padding:0;justify-content:center}
+  header .language span {display:none}
+  header .brand {margin-right:0}
+  .demo-badge {padding:0 6px;font-size:11px}
+}
+@media(max-width:840px) {
+  header .preferences {gap:2px;padding-left:4px}
+  header .brand {font-size:0;gap:0}
+}
+@media(max-width:620px) {
+  .demo-reset {border:0;background:transparent;width:25px}
+  header .project {flex:1;min-width:0}
+  header .project select {min-width:0}
+}
+@media(max-width:520px) {
+  body:not(.project-home) {--top:80px}
+  body:not(.project-home) header {flex-wrap:wrap;align-content:center;gap:3px}
+  body:not(.project-home) header>.spacer {display:block}
+  body:not(.project-home) header .project {
+    order:1;flex:0 0 100%;max-width:100%;border-top:1px solid var(--line);padding-top:3px
+  }
+  body:not(.project-home) header .project select {width:auto;flex:1;font-size:13px}
+  body:not(.project-home) header #projects-home {display:none}
+  #help {display:none}
+  .demo-badge {padding:0 4px}
+}
+@media(max-width:370px) {
+  header .brand {display:none}
+  header .refresh-controls button {padding:0 3px}
+}

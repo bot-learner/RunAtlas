@@ -20,7 +20,12 @@ def build():
     skill = Path("skills/runatlas")
     extras.extend((skill / name).as_posix() for name in (
         "SKILL.md", "agents/openai.yaml", "references/usage.md", "references/python-api.md",
-        "assets/vision-demo.gif",
+        "assets/vision-demo.gif", "assets/runatlas.svg", "assets/demo-button.svg", "assets/demo-button.zh-CN.svg",
+    ))
+    # Both READMEs link to the local interactive demo. Ship its sources, never dist/demo or user data.
+    extras.extend("demo/" + name for name in (
+        "README.md", "README.zh-CN.md", "build.py", "datasets.js", "demo.css", "demo.js", "downloads.js", "mock-api.js",
+        "simulation.js", "storage.js", "demo.test.mjs", "package.json",
     ))
     # Keep screenshots with the portable skill, outside the SDK wheel.
     extras.extend(p.relative_to(root).as_posix() for p in (root / skill / "assets").glob("*.png")

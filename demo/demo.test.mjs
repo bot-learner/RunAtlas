@@ -1,0 +1,105 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {createDemoAPI} from "./mock-api.js";
+
+const catalog = "/api/projects";
+const project = catalog + "/image-classification";
+const runs = project + "/runs";
+const cosine = runs + "/cosine";
+
+function visitor() {
+  let now = 1750000000;
+  const saved = new Map();
+  const reload = () => createDemoAPI({
+    getItem: key => saved.get(key),
+    setItem: (key,value) => saved.set(key,value)
+  },() => now);
+  const api = reload();
+  return {
+    reload, api, advance: seconds => { now += seconds; },
+    json: async (...args) => (await api(...args)).json()
+  };
+}
+
+test("three sample projects, four moving series, consistent clocks across views", async () => {
+  const {json,advance} = visitor();
+  const projects = await json(catalog);
+  assert.deepEqual(projects.map(p => [p.count,p.running]),[[6,2],[4,1],[5,1]]);
+  const initial = await json(cosine);
+  const finished = await json(runs + "/baseline");
+  advance(5);
+  assert.equal((await json(cosine)).last_step,initial.last_step);
+  await json(catalog);
+  const latest = await json(cosine);
+  assert.equal(latest.last_step,initial.last_step + 5);
+  assert.deepEqual((await json(runs + "/baseline")),finished);
+  const loss = latest.series["train/loss"];
+  assert.deepEqual(loss.slice(0,-5),initial.series["train/loss"]);
+  assert.equal((await json(cosine + "/summary.json"))["train/loss"],loss.at(-1)[1]);
+  const gpu = await json(cosine + "/gpu?after=" + initial.updated);
+  assert.equal(gpu.samples.length,5);
+  assert.equal(Object.keys(gpu.samples[0][1]).length,2);
+  const logs = await json(cosine + "/logs?q=Step%20" + latest.last_step);
+  assert.equal(logs.rows.at(-1).timestamp,latest.updated);
+  advance(1800);
+  assert.equal((await json(catalog)).reduce((n,p) => n+p.running,0),0);
+});
+
+test("project, notes, pin and trash changes stay with one visitor",async () => {
+  const {json,reload} = visitor();
+  await json(catalog,{id:"demo",name:"Example"},"POST");
+  await json(project,{starred:true},"PATCH");
+  await json(cosine,{notes:"Test",pinned:true},"PATCH");
+  await json(project + "/trash",{runs:["cosine"]},"POST");
+  assert.equal((await json(runs)).length,5);
+  assert.equal((await json(project + "/storage")).trash_count,1);
+  assert.equal((await json(project + "/trash")).runs[0].notes,"Test");
+  const other = visitor();
+  assert.equal((await other.json(runs)).length,6);
+  assert.equal((await other.json(catalog)).length,3);
+  const next = reload();
+  assert.equal((await (await next(catalog)).json())[0].starred,true);
+  assert.equal((await (await next(catalog + "/demo/runs")).json()).length,0);
+  await next(project + "/restore",{runs:["cosine"]},"POST");
+  const item = await (await next(cosine)).json();
+  assert.equal(item.notes,"Test");
+  assert(item.pinned_at);
+});
+
+test("omitted series, synthetic files and unsupported endpoints",async () => {
+  const {api,json} = visitor();
+  const filtered = await json(cosine + "/series",{exclude:["train/accuracy"]},"POST");
+  assert.deepEqual(filtered.omitted,["train/accuracy"]);
+  assert(!("train/accuracy" in filtered.series));
+  const files = await json(cosine + "/files");
+  assert.equal(files.max_bytes,0);
+  const preview = await json(cosine + "/config.json?preview=1");
+  assert.deepEqual(JSON.parse(preview.text),filtered.config);
+  const logs = await json(cosine + "/output.log?preview=1");
+  assert(logs.next > 0);
+  assert.equal((await json(cosine + "/output.log?preview=1&offset=" + logs.next)).next,null);
+  await assert.rejects(api("/api/auth/login"),/Unsupported/);
+  await assert.rejects(api(cosine + "/files",{},"POST"),/Unsupported/);
+  await assert.rejects(api(cosine + "/files/missing"),/Unknown demo file/);
+  await assert.rejects(api(catalog,null,"GET",AbortSignal.abort()),{name:"AbortError"});
+});
+
+test("CSV and ZIP contain only the selected run with escaped labels",async () => {
+  const {api} = visitor();
+  await api(cosine,{name:'=example,"test"'},"PATCH");
+  const download = format => api(project + "/export",{runs:["cosine"],format},"POST");
+  const csv = await (await download("csv")).text();
+  assert(csv.includes(`"cosine","'=example,""test"""`));
+  assert(!csv.includes('"baseline"'));
+  const archive = await (await download("zip")).arrayBuffer();
+  const content = execFileSync(process.env.PYTHON || "python3",["-c",`
+from io import BytesIO
+from zipfile import ZipFile
+import sys
+with ZipFile(BytesIO(sys.stdin.buffer.read())) as z:
+    assert z.namelist() == ["001-cosine.csv"]
+    sys.stdout.buffer.write(z.read(z.namelist()[0]))
+`],{input:Buffer.from(archive)});
+  assert.equal(new TextDecoder().decode(content),csv);
+});

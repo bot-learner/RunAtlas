@@ -91,6 +91,8 @@ function bindRefreshControls() {
     watch = null;
   }
   function watchStarts() {
+    // The static demo has no server-side jobs or event stream.
+    if (globalThis.runatlasDemo) return;
     const query = new URLSearchParams({after:cursor});
     if (state.project) query.set("project",state.project);
     const path = "/api/activity?" + query;

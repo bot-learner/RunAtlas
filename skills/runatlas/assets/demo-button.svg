@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="58" viewBox="0 0 320 58" role="img" aria-labelledby="title">
+  <title id="title">Try the interactive demo</title>
+  <defs>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2=".65">
+      <stop stop-color="#ffdc76"/>
+      <stop offset=".6" stop-color="#ffc338"/>
+      <stop offset="1" stop-color="#ffb21a"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="4" width="318" height="52" rx="14" fill="#b36b00"/>
+  <rect x="1.5" y="1.5" width="317" height="51" rx="13.5" fill="url(#amber)" stroke="#eca30b"/>
+  <circle cx="31" cy="27" r="14" fill="#20252e"/>
+  <path fill="#ffda69" d="M28 20.4 38 27 28 33.6Z"/>
+  <text x="159" y="33" text-anchor="middle" font-size="17" font-weight="700" font-family="Arial, 'Noto Sans', sans-serif" fill="#191e26">Try the interactive demo</text>
+  <path d="M279 27h20m-8-8 8 8-8 8" fill="none" stroke="#20252e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

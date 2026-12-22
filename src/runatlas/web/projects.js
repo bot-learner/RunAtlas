@@ -105,6 +105,7 @@ function installCommand(origin) {
 }
 
 function openGuide(step = 0) {
+  if (globalThis.runatlasDemo) return runatlasDemo.guide();
   const dialog = $("guide");
   dialog.dataset.project = state.project;
   const id = state.project || "my-first-project";
