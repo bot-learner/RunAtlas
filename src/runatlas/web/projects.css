@@ -1,0 +1,204 @@
+/* Directory and project overview share the workspace's typography and theme. */
+.brand,#projects-home,.project-table a,#project-shortcuts a {text-decoration:none}
+#projects-home:hover,.project-table a:hover {text-decoration:underline;text-underline-offset:3px}
+body.project-home header :is(.project,.project-slash,#menu),body.project-home .layout[hidden] {display:none!important}
+.project-home #projects-home {color:white;font-weight:600}
+#project-hub {display:grid;grid-template-columns:228px minmax(0,1fr);min-height:calc(100dvh - var(--top))}
+.project-sidebar {background:var(--paper);border-right:1px solid var(--line);padding:22px 12px;min-width:0}
+.local-title {padding:0 10px 20px;gap:10px}
+.local-title strong {font-weight:600}
+#project-scopes button,#project-shortcuts a {
+  width:100%;display:flex;align-items:center;justify-content:flex-start;gap:10px;
+  border-radius:6px;padding:9px 10px;font-size:13px;color:var(--subtle)
+}
+#project-scopes b {margin-left:auto;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+#project-scopes button:hover,#project-shortcuts a:hover {background:var(--control-hover)}
+#project-scopes button[aria-pressed=true] {color:var(--teal);background:var(--wash);font-weight:600}
+#project-shortcuts:not(:empty) {border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+#project-shortcuts h3 {font-size:12px;color:var(--muted);font-weight:550;margin:0 10px 5px}
+#project-shortcuts a {padding:6px 10px}
+#project-shortcuts .project-mark {height:23px;width:23px;border-radius:5px}
+#project-shortcuts svg {width:15px;height:15px}
+.catalog,.project-summary {width:100%;max-width:1450px;margin:0 auto;padding:32px clamp(20px,3.2vw,56px) 54px;background:var(--surface)}
+.project-heading {gap:10px}
+.project-heading h1 {font-size:25px;line-height:1.35;font-weight:620;letter-spacing:-.4px;margin:0;color:var(--strong);overflow-wrap:anywhere;min-width:0}
+.project-heading .count {font-size:13px;min-width:24px;text-align:center}
+.project-heading :is(.soft,.action),.project-subhead button.soft {height:34px;padding-inline:13px;border-radius:6px}
+.project-heading .action:not(#new-project),.project-subhead .link {flex-direction:row-reverse}
+.project-filters {margin:24px 0 14px;justify-content:space-between}
+.project-filters .search {flex:1;max-width:384px;height:35px;border-radius:6px}
+#sort-projects {height:35px;border:1px solid var(--border);font-size:13px;padding-left:12px}
+.project-table {width:100%;border:1px solid var(--line);border-radius:8px;border-spacing:0;font-size:13px;table-layout:fixed}
+.project-table :is(th,td) {text-align:left;padding:11px 16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.project-table th {font-weight:550;font-size:12px;background:var(--paper);color:var(--subtle)}
+.project-table th:first-child {border-radius:8px 0 0}
+.project-table th:last-child {border-radius:0 8px 0 0}
+.project-table td {border-top:1px solid var(--line);height:49px}
+.project-table tbody tr:hover {background:var(--selected)}
+.project-table:not(.recent-table) th:first-child {width:36%;padding-left:54px}
+.project-table:not(.recent-table) th:last-child {width:155px}
+.project-table:not(.recent-table) td:first-child {padding:15px 6px}
+.project-table:not(.recent-table) .status {margin-left:6px}
+.project-table a {color:var(--teal);font-weight:500}
+.project-label {gap:9px}
+.project-labels {min-width:0}
+.project-labels a,.project-table .recent-name,#project-shortcuts a span:last-child,.project-labels .caption {
+  display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden
+}
+.project-labels a {font-size:14px;font-weight:600;color:var(--strong);width:fit-content;max-width:100%}
+.project-labels a:hover {color:var(--teal)}
+.project-labels .caption {margin-top:2px}
+.project-mark {
+  flex:none;display:inline-grid;place-items:center;border-radius:8px;width:34px;height:34px;
+  color:var(--curve-light);background:color-mix(in srgb,currentColor 12%,var(--surface))
+}
+:root[data-theme="dark"] .project-mark {color:var(--curve-dark)}
+.project-mark svg {width:20px;height:20px}
+.project-actions {justify-content:flex-end;gap:12px}
+.workspace-shortcut {display:flex;align-items:center;gap:5px}
+.workspace-shortcut svg,.project-subhead .link svg {width:15px}
+.project-star[aria-pressed=true] svg,.project-star:hover svg {color:#db9711!important;fill:currentColor}
+.project-star svg {width:18px;height:18px}
+.project-subhead {margin:27px 0 12px;min-height:30px}
+.project-subhead .link {font-size:13px}
+.recent-table th:first-child {width:32%}
+.recent-table th.col-step {width:11%}
+.recent-table .recent-name svg {vertical-align:middle;margin:-2px 8px 0 0;color:var(--muted)}
+.project-time {color:var(--subtle);font-size:13px}
+.catalog-empty {text-align:center;border:1px dashed var(--border);border-radius:8px;padding:58px 18px}
+.catalog-empty>svg {height:34px;width:34px;color:var(--muted);margin-bottom:10px}
+.catalog-empty p {margin-top:8px;color:var(--subtle)}
+.catalog-empty button {margin:18px auto 0}
+body.project-view .layout {grid-template-columns:var(--rail) minmax(0,1fr)}
+body.project-view aside,body.project-view .heading {display:none!important}
+body.project-view main {background:var(--surface)}
+.project-summary {max-width:1240px}
+.project-description {white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px;font-size:14px;line-height:1.6}
+p.project-description {color:var(--subtle)}
+.project-facts {border:1px solid var(--line);border-radius:8px;display:grid;grid-template-columns:1.35fr 1fr;padding:20px 24px;gap:24px}
+.project-fields {margin:0;display:grid;align-items:baseline;grid-template-columns:minmax(108px,33%) minmax(0,1fr);gap:10px;font-size:13px}
+.project-fields dt {color:var(--subtle)}
+.project-fields dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.project-fields dd .caption {display:block}
+.project-breakdown {border-left:1px solid var(--line);padding-left:24px}
+.project-breakdown h3 {margin:0;font-size:14px;font-weight:600}
+.state-strip {display:flex;gap:2px;margin:12px 0 14px;border-radius:6px;height:9px;overflow:hidden;background:var(--control)}
+.project-breakdown .row {margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.project-breakdown .caption {width:44px;text-align:right}
+.project-breakdown i {width:9px;height:9px;border-radius:50%}
+.project-breakdown .running {background:#408ae6}
+.project-breakdown .finished {background:#2cb28b}
+.project-breakdown .failed {background:#eb715d}
+.project-breakdown .stopped {background:#9ca9ba}
+.project-guide pre {margin:0;background:var(--paper);border:1px solid var(--line)}
+#project-editor {position:fixed;inset:0 0 0 auto;margin:0;width:min(440px,100%);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;padding:22px 24px}
+#project-form label {display:block;margin:22px 0;font-weight:550;font-size:13px}
+#project-form :is(input,textarea) {display:block;width:100%;font:inherit;font-weight:400;color:var(--ink);background:var(--surface);padding:8px 10px;resize:vertical;margin:6px 0;border:1px solid var(--border);border-radius:6px}
+#project-form input:read-only {background:var(--control);color:var(--subtle)}
+#project-form :is(input,textarea):focus {outline:2px solid var(--tint);border-color:var(--blue)}
+#project-form small {font-weight:400}
+#project-error:not(:empty) {color:var(--error);margin-bottom:16px}
+@media(prefers-reduced-motion:no-preference) {
+  #project-editor[open] {animation:show-project .18s ease-out}
+  @keyframes show-project {from {transform:translateX(60px);opacity:.5}}
+  .project-star:active {transform:scale(.9)}
+}
+@media(max-width:1120px) {
+  #project-hub {grid-template-columns:200px minmax(0,1fr)}
+  .project-table :is(th,td) {padding-inline:10px}
+  .project-table:not(.recent-table) :is(td,th):nth-child(3),
+  .recent-table :is(td,th):nth-last-child(3) {display:none}
+  .project-table:not(.recent-table) th:first-child {width:39%}
+  .recent-table th:first-child {width:37%}
+}
+@media(max-width:1000px) {
+  .catalog,.project-summary {padding:22px 14px}
+  #project-hub {display:block}
+  .project-sidebar {border-bottom:1px solid var(--line);border-right:0;padding:6px 12px}
+  .local-title,#project-shortcuts {display:none}
+  #project-scopes {display:flex;gap:4px;overflow:auto}
+  #project-scopes button {width:auto;flex:none}
+  #projects-home {display:inline}
+  .project-mark {width:28px;height:28px}
+  .project-mark svg {width:17px;height:17px}
+}
+@media(max-width:760px) {
+  #projects-home {display:none}
+  .project-home .brand {display:flex!important;font-size:16px;gap:5px}
+  body.open #rail {overflow-x:auto;overflow-y:hidden}
+  .project-summary {padding:20px 4px}
+  .project-summary .project-heading {flex-wrap:wrap;gap:8px}
+  .project-summary .project-heading h1 {max-width:calc(100% - 82px)}
+  .project-summary .project-heading .spacer {flex-basis:100%;height:0}
+  .project-facts {grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}
+  .project-breakdown {border:0;border-top:1px solid var(--line);padding:14px 0 0}
+  .project-table:not(.recent-table) :is(td,th):nth-child(4),
+  .recent-table :is(td,th).col-step,.recent-table :is(td,th):nth-last-child(2) {display:none}
+  .project-table:not(.recent-table) th:first-child {width:50%;padding-left:42px}
+  .project-table:not(.recent-table) th:last-child {width:125px}
+  .project-table th.col-step {width:auto}
+  .project-table :is(td,th) {padding-inline:8px}
+  .project-table .status {font-size:11px}
+  .project-actions {gap:4px}
+  .recent-table .recent-name svg {display:none}
+}
+@media(max-width:560px) {
+  .catalog {padding-top:14px}
+  .project-heading h1 {font-size:20px}
+  .project-summary .project-heading {gap:5px}
+  .project-table:not(.recent-table) th:last-child {width:50px}
+  .workspace-shortcut,.project-label .project-mark,.project-table:not(.recent-table) .status {display:none}
+  .project-table:not(.recent-table) th:first-child {width:63%}
+  .recent-table :is(td,th):last-child {display:none}
+  .recent-table th:first-child {width:45%}
+  .recent-table th.col-state {width:87px}
+  #project-scopes button {gap:4px;padding:7px 6px;font-size:12px}
+  #project-scopes svg {width:14px;height:14px}
+  .project-subhead button.soft {padding-inline:7px;font-size:12px}
+  .project-home .brand {font-size:0}
+  .project-heading :is(.soft,.action) {padding-inline:10px}
+}
+@media(max-width:360px) {
+  body:not(.project-home) #projects-home {display:block;font-size:0;width:22px;flex:none}
+  #projects-home:before {content:"‹";font-size:22px}
+}
+
+/* Keep the controls in place while moving between setup steps. */
+#guide {width:min(710px,95vw);padding:0;max-height:90dvh;overflow:hidden}
+#guide[open] {display:flex;flex-direction:column}
+.guide-title,.guide-bottom {padding:16px 24px;flex:none}
+.guide-title h2 {font-size:19px;margin:0}
+.guide-bottom {border-top:1px solid var(--line);padding-block:13px}
+#guide-steps {display:flex;padding:0 24px;gap:14px;border-bottom:1px solid var(--line)}
+#guide-steps button {flex:1;gap:8px;font-size:13px;color:var(--muted);padding:8px 2px 12px;
+  border-bottom:2px solid transparent;border-radius:0;margin-bottom:-1px}
+#guide-steps b {font-size:12px;min-width:21px;line-height:21px;border-radius:50%;background:var(--control)}
+#guide-steps [aria-pressed=true] {border-color:var(--teal);color:var(--teal);font-weight:600}
+#guide-steps [aria-pressed=true] b {background:var(--teal);color:var(--surface)}
+#guide-body {overflow:auto;min-height:0;padding:2px 24px 22px}
+#guide-body h3 {margin:18px 0 4px;color:var(--strong)}
+#guide-body p {line-height:1.65;font-size:13px;margin:4px 0 10px;white-space:normal}
+#guide-body summary {cursor:pointer;color:var(--teal);font-size:13px;font-weight:550}
+.guide-code {position:relative;margin:10px 0 16px}
+.guide-code pre {margin:0;border:1px solid var(--line);background:var(--paper);
+  padding:12px 46px 12px 14px;line-height:1.65;font-size:12.5px;user-select:all}
+.guide-code .icon {position:absolute;top:8px;right:7px}
+.guide-links {display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13px}
+.guide-links a {color:var(--teal)}
+.guide-links .caption {white-space:normal}
+.guide-result {color:var(--muted)}
+.guide-frameworks {gap:4px;flex-wrap:wrap;margin:12px 0}
+.guide-frameworks button {padding:6px 12px;border-radius:6px;color:var(--subtle);font-size:13px}
+.guide-frameworks [aria-pressed=true] {color:var(--teal);background:var(--wash);font-weight:600}
+@media (max-width:600px) {
+  #guide-steps {padding:0 12px;gap:4px}
+  #guide-steps button {white-space:normal;gap:5px;flex-direction:column;font-size:12px}
+  #guide-body,.guide-title,.guide-bottom {padding-inline:14px}
+  .guide-frameworks button {padding-inline:7px}
+  .catalog .project-heading {flex-wrap:wrap}
+  #get-started {padding-inline:8px}
+}
+.guide-frameworks + .guide-code pre,.project-guide pre {
+  white-space:pre;overflow-x:auto;tab-size:4
+}
+.guide-frameworks + .guide-code pre {max-height:46dvh}

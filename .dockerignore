@@ -1,0 +1,12 @@
+**
+!LICENSE
+!docker/compose_start.py
+!src/runatlas/*.py
+!src/runatlas/PYPI.md
+src/runatlas/build_bundle.py
+!src/runatlas/system/*.py
+!src/runatlas/system/gpu/*.py
+!src/runatlas/web/*.js
+!src/runatlas/web/*.css
+!src/runatlas/web/*.html
+!src/runatlas/web/*.svg

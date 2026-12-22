@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createContext, runInContext} from "node:vm";
+
+const ui = createContext({
+  Blob, tr:k=>k, $:()=>({value:"relative"}), curveColor:key=>key,
+  getComputedStyle:()=>({getPropertyValue:()=>"#fff"}),
+  document:{createElement:()=>({getContext:()=>({measureText:s=>({width:s.length*8})})})}
+});
+for (const file of ["chart","chart-export"]) {
+  runInContext(readFileSync(new URL("../src/runatlas/web/"+file+".js",import.meta.url),"utf8"),ui);
+}
+
+test("image downloads keep readable names but never include directory separators",()=>{
+  assert.equal(ui.chartFilename("train/loss:模型","svg"),"train_loss_模型.svg");
+  assert.equal(ui.chartFilename("...","pdf"),"chart.pdf");
+  assert.equal(ui.chartFilename("x\\y?","jpg"),"x_y_.jpg");
+});
+
+test("zoomed exported traces keep both boundary neighbours and the active smoothing",()=>{
+  const domain = {xMin:12,xMax:18,yMin:0,yMax:5};
+  const data = [0,10,20,30].map(x=>({x,avg:2,value:4}));
+  const run = {id:"id1",name:"run",color:"#112233",label:"EMA",data};
+  const fig = ui.chartFigure("loss",{domain,zoom:domain,series:[{...run,original:true}]});
+  const [raw,avg] = fig.traces;
+  assert.equal(raw.points.length,2);
+  assert.ok(raw.points[0][0]<fig.area.x && raw.points[1][0]>fig.area.x+fig.area.width);
+  assert.ok(raw.points[0][1]<avg.points[0][1]);
+  assert.ok(raw.alpha<avg.alpha);
+  assert.ok(fig.text.some(t=>t.value==="relative"));
+  assert.ok(fig.text.some(t=>t.value.includes("X 12")));
+  assert.ok(fig.text.some(t=>t.value.includes("run · EMA")));
+  assert.deepEqual(ui.chartFigure("loss",{domain,zoom:domain,series:[run]}).traces,fig.traces.slice(1));
+  assert.equal(ui.traceWindow(data,31,32),null);
+});
+
+test("exports stack recent runs above older runs and retain the original legend",()=>{
+  const domain = {xMin:0,xMax:10,yMin:0,yMax:5};
+  const data = [0,10].map(x=>({x,avg:2,value:4}));
+  const series = [
+    {name:"new",color:"#ee1122",startedAt:20,created:30},
+    {name:"old",color:"#330077",startedAt:10,created:40}
+  ].map(run=>({...run,id:run.name,original:true,label:"EMA",data}));
+  const fig = ui.chartFigure("loss",{domain,series});
+  assert.deepEqual(Array.from(fig.traces,line=>line.ink),["#330077","#ee1122","#330077","#ee1122"]);
+  assert.deepEqual(Array.from(fig.guides.slice(0,2),g=>g.ink),["#ee1122","#330077"]);
+});
+
+test("PDF cross-reference offsets use bytes for binary objects",async ()=>{
+  const pdf = ui.pdfDocument(["<< /Type /Catalog >>",new Blob([new Uint8Array([0,255,3])]),"end"]);
+  assert.equal(pdf.type,"application/pdf");
+  const text = Buffer.from(await pdf.arrayBuffer()).toString("latin1");
+  const offset = Number(text.match(/startxref\n(\d+)/)[1]);
+  const entries = text.slice(offset).split("\n");
+  assert.equal(entries[0],"xref");
+  assert.equal(entries[1],"0 4");
+  for (let i=1;i<=3;i++) assert.ok(text.startsWith(i+" 0 obj",Number(entries[i+2].slice(0,10))));
+});

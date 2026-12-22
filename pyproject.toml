@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "runatlas"
+dynamic = ["version"]
+description = "Local ML experiment tracking with a Python SDK and an interactive dashboard, built entirely on the standard library."
+readme = "src/runatlas/PYPI.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/bot-learner/RunAtlas"
+
+[project.scripts]
+runatlas = "runatlas.__main__:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["runatlas", "runatlas.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+runatlas = ["PYPI.md", "web/*.html", "web/*.js", "web/*.css", "web/*.svg"]
+
+[tool.setuptools.dynamic]
+version = {attr = "runatlas.__version__"}
