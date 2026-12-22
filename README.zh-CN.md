@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="demo/README.zh-CN.md"><img src="skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="在本地体验交互演示"></a><br>
-  <sub>3 个项目 &nbsp;·&nbsp; 15 条模拟实验 &nbsp;·&nbsp; <a href="http://127.0.0.1:5094/">打开已启动的演示 ↗</a></sub>
+  <a href="https://bot-learner.github.io/RunAtlas/"><img src="skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="在线体验 RunAtlas 交互演示"></a><br>
+  <sub>3 个项目 &nbsp;·&nbsp; 15 条模拟实验 &nbsp;·&nbsp; <a href="demo/README.zh-CN.md">在本地运行</a></sub>
 </p>
 
 <p align="center">

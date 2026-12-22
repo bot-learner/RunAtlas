@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="demo/README.md"><img src="skills/runatlas/assets/demo-button.svg" width="320" alt="Try the interactive demo locally"></a><br>
-  <sub>3 projects &nbsp;·&nbsp; 15 simulated runs &nbsp;·&nbsp; <a href="http://127.0.0.1:5094/">Already running? Open ↗</a></sub>
+  <a href="https://bot-learner.github.io/RunAtlas/"><img src="skills/runatlas/assets/demo-button.svg" width="320" alt="Try the interactive demo online"></a><br>
+  <sub>3 projects &nbsp;·&nbsp; 15 simulated runs &nbsp;·&nbsp; <a href="demo/README.md">Run locally</a></sub>
 </p>
 
 <p align="center">

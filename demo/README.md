@@ -1,6 +1,6 @@
 <p align="center">
   <img src="../skills/runatlas/assets/runatlas.svg" width="260" alt="RunAtlas"><br>
-  <strong>Interactive demo</strong> · 3 projects · 15 simulated runs · <a href="README.zh-CN.md">中文</a>
+  <strong><a href="https://bot-learner.github.io/RunAtlas/">Open the live demo ↗</a></strong> · 3 projects · 15 simulated runs · <a href="README.zh-CN.md">中文</a>
 </p>
 
 ## Preview locally
@@ -38,7 +38,9 @@ python demo/build.py
 
 Serve only the generated `dist/demo/` directory over HTTP. Its relative asset URLs and hash routes support a site root or a project subdirectory such as `/RunAtlas/`. Rebuild after changing the dashboard or demo sources.
 
-The repository includes an optional manual Pages workflow in `.github/workflows/demo.yml`. For a future deployment, select GitHub Actions as the Pages source and run **RunAtlas interactive demo** from the Actions tab. See [GitHub's custom Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+The live demo is published from the root of the `gh-pages` branch. To update it, publish the contents of `dist/demo/` alongside `.nojekyll` on that branch. Changes to `main` alone leave the live demo unchanged.
+
+If you choose GitHub Actions as the Pages source, the repository also includes a manual **RunAtlas interactive demo** workflow in `.github/workflows/demo.yml`. See [GitHub's custom Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 ## Checks
 

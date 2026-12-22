@@ -1,6 +1,6 @@
 <p align="center">
   <img src="../skills/runatlas/assets/runatlas.svg" width="260" alt="RunAtlas"><br>
-  <strong>交互演示</strong> · 3 个项目 · 15 条模拟实验 · <a href="README.md">English</a>
+  <strong><a href="https://bot-learner.github.io/RunAtlas/">在线体验 ↗</a></strong> · 3 个项目 · 15 条模拟实验 · <a href="README.md">English</a>
 </p>
 
 ## 本地体验
