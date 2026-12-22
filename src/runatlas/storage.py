@@ -128,7 +128,7 @@ def checked_metadata(data, imported=False):
         raise ValueError("Expected a metadata object")
     for key, value in data.items():
         if key in {"author", "hostname", "os", "python_version", "gpu_type", "cpu_type",
-                   "python_executable", "program", "driver_version", "memory_label", "source_note"}:
+                   "python_executable", "program", "driver_version", "memory_label", "source_note", "gpu_error"}:
             clean_text(value, 512)
         elif key in {"cpu_count", "gpu_count", "memory_bytes"}:
             if type(value) is not int or not 0 <= value < 2**53:
@@ -175,6 +175,8 @@ def prepare_start(data):
     notes = clean_text(data.get("notes", ""), 10000, empty=True)
     imported = data.get("imported") is True
     meta = checked_metadata(data.get("metadata", {}), imported).copy()
+    if "gpu_error" in data:
+        meta["gpu_error"] = clean_text(data["gpu_error"], 512)
     config = json.dumps(config, allow_nan=False, ensure_ascii=False)
     if len(config) > 128000:
         raise ValueError("Config is too long")
@@ -376,12 +378,15 @@ class Store:
                 if data.get("resume") is not True:
                     raise Conflict("Run ID already exists. Use resume=True to continue.")
                 prior = get_run(conn, run)["metadata"]
+                prior.pop("gpu_error", None)
                 if imported and prior.get("source") == "sdk":
                     raise Conflict("Cannot import over an SDK run")
                 if imported:
                     meta = {**prior, **meta, "source": "import"}
                     checked_metadata({k:v for k,v in meta.items() if k != "source"}, True)
                 else:
+                    if "gpu_error" in meta:
+                        prior["gpu_error"] = meta["gpu_error"]
                     meta = prior
                 conn.execute("UPDATE runs SET status='running',updated=?,revision=revision+1 WHERE id=?",
                              (now, run))
@@ -402,9 +407,16 @@ class Store:
     def append_gpu(self, project, run, data, *, event=None):
         # Keep hardware samples off the optimizer clock and its revision counter.
         # One compact record contains all visible devices for a wall-clock second.
-        records = data.get("samples") if isinstance(data, dict) else None
-        if not isinstance(records, list) or not 1 <= len(records) <= 120:
-            raise ValueError("Expected 1 to 120 GPU samples")
+        error = None
+        if isinstance(data, dict) and "error" in data:
+            if set(data) != {"error"}:
+                raise ValueError("Send GPU errors separately from samples")
+            error = clean_text(data["error"], 512)
+            records = []
+        else:
+            records = data.get("samples") if isinstance(data, dict) else None
+            if not isinstance(records, list) or not 1 <= len(records) <= 120:
+                raise ValueError("Expected 1 to 120 GPU samples")
         rows = []
         for stamp, devices in records:
             if type(stamp) is not int or not 0 <= stamp < 253402300799:
@@ -423,8 +435,16 @@ class Store:
             conn.execute("BEGIN IMMEDIATE")
             if delivered(conn, run, event, "gpu"):
                 return {"received": 0}
-            if get_run(conn, run)["status"] != "running":
+            info = get_run(conn, run)
+            if info["status"] != "running":
                 raise Conflict("Run is closed")
+            meta = info["metadata"]
+            if meta.get("gpu_error") != error:
+                if error:
+                    meta["gpu_error"] = error
+                else:
+                    meta.pop("gpu_error", None)
+                set_metadata(conn, run, meta)
             conn.executemany("INSERT INTO gpu_samples VALUES(?,?,?) "
                              "ON CONFLICT(run,timestamp) DO NOTHING", rows)
         return {"received": len(rows)}

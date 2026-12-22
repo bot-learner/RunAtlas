@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://bot-learner.github.io/RunAtlas/" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="在线体验 RunAtlas 交互演示"></a><br>
-  <sub>3 个项目 &nbsp;·&nbsp; 15 条模拟实验 &nbsp;·&nbsp; <a href="demo/README.zh-CN.md">在本地运行</a><br>在 GitHub 上，按住 Ctrl 或 ⌘ 点击即可在新标签页打开。</sub>
+  <a href="https://bot-learner.github.io/RunAtlas/?from=github-zh" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="在线体验 RunAtlas 交互演示"></a><br>
+  <sub>3 个项目 &nbsp;·&nbsp; 15 条模拟实验 &nbsp;·&nbsp; <a href="demo/README.zh-CN.md">在本地运行</a><br>按住 Ctrl 或 ⌘ 点击可直接新开标签页。普通点击后，也可以在演示页选择移到新标签页。</sub>
 </p>
 
 <p align="center">
@@ -57,10 +57,12 @@ runatlas serve --background
 
 将以下代码保存为 `example.py`，运行 `python example.py`，记录三个步骤的训练损失和验证损失。
 
+默认记录 Python 终端输出和系统信息。若输出含敏感内容，请传入 `console=False`。可用 `capture_environment=False` 单独关闭系统信息和 GPU 自动采集。
+
 ```python
 import runatlas
 
-with runatlas.init(project="vision-demo", name="Baseline", console=True) as run:
+with runatlas.init(project="vision-demo", name="Baseline") as run:
     print(run.url)
     for step, (train, val) in enumerate([(1.2, 1.3), (0.8, 0.9), (0.5, 0.7)], start=1):
         run.log({"train/loss": train, "val/loss": val}, step=step)

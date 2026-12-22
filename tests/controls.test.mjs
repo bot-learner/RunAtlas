@@ -99,6 +99,10 @@ test("automatic refresh skips inactive pages and editors until they are ready", 
   ui.document.activeElement = null;
   ui.document.querySelector = selectors => selectors.includes("dialog[open]") ? {} : null;
   assert.ok(!ui.canRefresh());
+  // Only the live calculation editor allows polling through an open dialog.
+  ui.document.querySelector = selectors => selectors.includes("dialog[open]") &&
+    !selectors.includes(":not(#calc-editor)") ? {} : null;
+  assert.ok(ui.canRefresh());
   ui.document.querySelector = () => null;
   assert.ok(ui.canRefresh());
 });

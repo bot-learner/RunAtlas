@@ -98,6 +98,17 @@ class PlatformTests(unittest.TestCase):
             self.assertEqual(environment.gpu_info(), {"gpu_count": 0})
             self.assertFalse(can_monitor({"gpu_count": 8}))
             call.assert_not_called()
+            self.assertIn("Executable missing", environment.collect()["gpu_error"])
             find.return_value = "nvidia-smi.exe"
-            self.assertIn("python_version", environment.collect())
+            info = environment.collect()
+            self.assertIn("python_version", info)
+            self.assertIn("timed out after 2s", info["gpu_error"])
             self.assertTrue(can_monitor({}))
+
+    def test_smi_diagnostics_prefer_driver_text_and_omit_command(self):
+        exc = subprocess.CalledProcessError(9, ["/private/driver"], output="fallback",
+                                            stderr=b"\x1b[31mNVML failed\nToken=secret-value\x1b[0m")
+        self.assertEqual(nvidia.diagnostic(exc), "nvidia-smi: exit code 9 · NVML failed Token [redacted]")
+        exc.stderr = None
+        self.assertIn("fallback", nvidia.diagnostic(exc))
+        self.assertEqual(len(nvidia.diagnostic(ValueError("x" * 900))), 512)

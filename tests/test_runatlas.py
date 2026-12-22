@@ -336,6 +336,44 @@ class DashboardTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "400"):
                     req("POST", run.path + "/series", {"exclude": invalid})
 
+    def test_gpu_driver_errors_reach_dashboard_and_recover_without_losing_samples(self):
+        failure = subprocess.CalledProcessError(9, ["nvidia-smi"], stderr="Failed to initialize NVML")
+        with patch.dict(os.environ, CUDA_VISIBLE_DEVICES="0"), \
+                patch("runatlas.system.platform.name", return_value="Linux"), \
+                patch("runatlas.system.gpu.nvidia._executable", return_value="/test/nvidia-smi"), \
+                patch("subprocess.check_output") as query:
+            def driver(argv, **kwargs):
+                if argv[0] == "/test/nvidia-smi":
+                    self.assertEqual(kwargs["stderr"], subprocess.PIPE)
+                    raise failure
+                return ""
+            query.side_effect = driver
+            run = self.create(gpu_interval=0)
+        with run:
+            def error():
+                return self.client.request("GET", "/api/projects/robot/runs")[0]["metadata"].get("gpu_error")
+            self.assertIn("Failed to initialize NVML", error())
+            worker = gpu.GPUMonitor(self.client, run.path, 5, send=run._send)
+            devices = {"0": {"temperature_c": 54}}
+            with patch("runatlas.gpu.sample", return_value=devices):
+                worker.tick()
+            self.assertIsNone(error())
+            with patch("runatlas.gpu.sample", side_effect=subprocess.TimeoutExpired("smi", 2)), \
+                    patch.object(worker, "_post", wraps=worker._post) as send, redirect_stderr(io.StringIO()):
+                worker.tick()
+                worker.tick()
+                self.assertEqual(send.call_count, 1)
+            self.assertIn("timed out", error())
+            self.assertEqual(len(self.client.request("GET",run.path + "/gpu")["samples"]), 1)
+            self.assertEqual(run.log({"loss": 1}), 0)
+            for invalid in ("", 1, "a" * 513):
+                with self.assertRaisesRegex(RuntimeError, "400"):
+                    self.client.request("POST", run.path + "/gpu", {"error":invalid})
+            with patch("runatlas.gpu.sample", return_value=devices):
+                worker.tick()
+            self.assertIsNone(error())
+            self.assertEqual(self.client.request("GET",run.path)["last_step"], 0)
+
     def test_gpu_retry_resume_and_independent_clock(self):
         device = {"3": {"temperature_c": 63}}
         with self.create(run_id="trial", capture_environment=False) as run:
@@ -542,7 +580,8 @@ class DashboardTests(unittest.TestCase):
     def test_console_capture_restore_and_pagination(self):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            with self.create(console=True) as run:
+            with self.create() as run:
+                self.assertIn("python_version", run.metadata)
                 print("first")
                 print("警告", file=sys.stderr)
                 print("last", end="")
@@ -564,6 +603,44 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("training error", self.client.request("GET", failed.path + "/logs")["rows"][-1]["message"])
         self.assertEqual(self.client.request("GET", failed.path)["status"], "failed")
 
+    def test_default_console_nested_opt_out_and_imports(self):
+        def messages(run):
+            return [row["message"] for row in self.client.request("GET", run.path + "/logs")["rows"]]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            with self.create() as outer:
+                print("first")
+                with self.create() as inner:
+                    print("second")
+                    with self.create(console=False) as private:
+                        print("private")
+                    print("third")
+                print("last")
+            self.assertIs(sys.stdout, out)
+            with self.create(imported=True) as imported:
+                self.assertIs(sys.stdout, out)
+                print("import progress")
+            with self.create(console=False) as manual:
+                self.assertIs(sys.stdout, out)
+                print("local")
+                manual.log_console("manual")
+        self.assertEqual(messages(outer), ["first", "last"])
+        self.assertEqual(messages(inner), ["second", "third"])
+        self.assertEqual(messages(private), [])
+        self.assertEqual(messages(imported), [])
+        self.assertEqual(messages(manual), ["manual"])
+        self.assertEqual(out.getvalue(), "first\nsecond\nprivate\nthird\nlast\nimport progress\nlocal\n")
+
+    def test_default_console_out_of_order_finish(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            with self.create() as outer, self.create() as inner:
+                outer.finish()
+                print("still active")
+            self.assertIs(sys.stdout, out)
+        rows = self.client.request("GET", inner.path + "/logs")["rows"]
+        self.assertEqual([row["message"] for row in rows], ["still active"])
+
     def test_console_cli_exit_status_and_both_streams(self):
         result = subprocess.run([sys.executable, "-m", "runatlas", "run", "--project", "cli",
                                 "--run-id", "one", "--", sys.executable, "-c",
@@ -576,6 +653,7 @@ class DashboardTests(unittest.TestCase):
         path = "/api/projects/cli/runs/one"
         self.assertEqual(self.client.request("GET", path)["status"], "failed")
         logs = self.client.request("GET", path + "/logs")["rows"]
+        self.assertEqual(len(logs), 2)
         self.assertEqual({row["stream"]: row["message"] for row in logs}, {"stdout":"123","stderr":"456"})
 
     def test_imported_console_repeat_and_download(self):

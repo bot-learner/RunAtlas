@@ -2,7 +2,7 @@
 
 // Use the saved training-machine URL. A browser may be on a different forwarded port.
 function projectSnippet(id, framework = "python") {
-  const start = 'with runatlas.init(project=' + JSON.stringify(id) + ', name="baseline", console=True)';
+  const start = 'with runatlas.init(project=' + JSON.stringify(id) + ', name="baseline")';
   if (framework === "torch") return `import torch
 import runatlas
 
@@ -44,7 +44,7 @@ class TrackMetrics(TrainerCallback):
 
 # Use your existing Trainer. Replace its trainer.train() call with this block.
 from contextlib import nullcontext
-tracking = runatlas.init(project=${JSON.stringify(id)}, name="baseline", console=True) if trainer.is_world_process_zero() else nullcontext()
+tracking = runatlas.init(project=${JSON.stringify(id)}, name="baseline") if trainer.is_world_process_zero() else nullcontext()
 with tracking:
     trainer.add_callback(TrackMetrics())
     trainer.train()`;

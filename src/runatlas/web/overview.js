@@ -63,6 +63,7 @@ function overviewFields(run) {
   ]), propertyList("hardware", [
     ["hostName",meta.hostname], ["osName",meta.os], ["pythonVersion",meta.python_version],
     ["gpuCount",meta.gpu_count], ["gpuType",meta.gpu_type], ["driver",meta.driver_version],
+    ...(meta.gpu_error ? [["gpuError",el("span","gpu-error",meta.gpu_error)]] : []),
     ["cpuType",meta.cpu_type], ["cpuCount",meta.cpu_count],
     ["memory",meta.memory_bytes == null ? meta.memory_label : bytes(meta.memory_bytes)], ["executable",meta.python_executable]
   ]));

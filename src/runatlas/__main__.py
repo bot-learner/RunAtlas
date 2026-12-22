@@ -88,7 +88,7 @@ def main():
             if not command:
                 cli.error("Expected a local command after --")
             with init(args.project, args.name or Path(command[0]).name, run_id=args.run_id,
-                      resume=args.resume, metadata={"program":Path(command[0]).name}) as active:
+                      resume=args.resume, console=False, metadata={"program":Path(command[0]).name}) as active:
                 code = run_command(active, command)
             raise SystemExit(code)
         elif args.action == "upload":

@@ -2,6 +2,16 @@ import {createDemoAPI} from "./mock-api.js";
 import {examples} from "./datasets.js";
 
 const home = "#/" + examples[0].id + "/workspace";
+// GitHub removes target="_blank" from README links. Offer a user-initiated
+// move for same-tab visits, without a redirect page or unsolicited pop-up.
+const entry = new URL(location.href);
+const source = entry.searchParams.get("from");
+const fromReadme = source === "github" || source === "github-zh";
+const offerMove = fromReadme && history.length > 1 && !location.hash;
+if (fromReadme) {
+  entry.searchParams.delete("from");
+  history.replaceState(null,"",entry);
+}
 if (!location.hash) history.replaceState(null, "", home);
 
 // Add the demo controls to the same four-language catalog used by the dashboard.
@@ -9,6 +19,8 @@ Object.assign(messages, {
   pageTitle: ["RunAtlas · Demo", "RunAtlas · 演示", "RunAtlas · 示範", "RunAtlas · デモ"],
   demoTitle: ["Interactive demo", "交互演示", "互動示範", "体験デモ"],
   demoShort: ["Demo", "演示", "示範", "デモ"],
+  demoMove: ["Move demo to a new tab and return to GitHub", "将演示移到新标签页并返回 GitHub", "將示範移到新分頁並返回 GitHub", "デモを新しいタブに移して GitHub に戻る"],
+  demoBlocked: ["Allow pop-ups to move this demo.", "请允许弹出窗口后重试。", "請允許彈出視窗後再試。", "ポップアップを許可してください。"],
   demoReset: ["Reset demo", "重置演示", "重設示範", "デモをリセット"],
   demoQuestion: ["Reset this demo?", "要重置演示吗？", "要重設示範嗎？", "デモをリセットしますか？"],
   demoResetHelp: [
@@ -72,6 +84,34 @@ function guide() {
   dialog.showModal();
 }
 
+function offerNewTab() {
+  const notice = el("div","demo-move row");
+  const initialLength = history.length;
+  const status = el("span");
+  status.setAttribute("role","status");
+  const move = button(tr("demoMove"),"demo-move-action",() => {
+    const tab = window.open(location.href, "_blank");
+    if (!tab) {
+      status.dataset.i18n = "demoBlocked";
+      status.textContent = tr("demoBlocked");
+      return;
+    }
+    tab.opener = null;
+    notice.remove();
+    if (document.referrer.startsWith("https://github.com/") && history.length === initialLength) {
+      history.back();
+    } else {
+      const path = source === "github-zh" ? "/blob/main/README.zh-CN.md" : "#readme";
+      location.replace("https://github.com/bot-learner/RunAtlas" + path);
+    }
+  });
+  move.dataset.i18n = move.dataset.tip = move.dataset.aria = "demoMove";
+  const close = button(tr("close"),"icon",() => notice.remove(),"close");
+  close.dataset.tip = close.dataset.aria = "close";
+  notice.append(move,close,status);
+  document.body.append(notice);
+}
+
 function start() {
   const badge = button(tr("demoTitle"), "demo-badge", guide);
   badge.dataset.tip = badge.dataset.aria = "demoInfo";
@@ -113,6 +153,7 @@ function start() {
   $("account-dialog").remove();
   $("login").replaceChildren();
   $("help").dataset.tip = $("help").dataset.aria = "demoTitle";
+  if (offerMove) offerNewTab();
   translateUI();
   refresh(true);
 }

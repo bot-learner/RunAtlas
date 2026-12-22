@@ -202,9 +202,13 @@ class Run:
 
 
 def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=None,
-         resume=False, url=None, token=None, timeout=10, console=False,
+         resume=False, url=None, token=None, timeout=10, console=True,
          metadata=None, capture_environment=True, imported=False, gpu_interval=None, mode=None):
-    """Create a run. Use an explicit run_id and resume=True to continue an existing one."""
+    """Create a run. Live runs capture Python stdout/stderr and system metadata by default.
+
+    Pass console=False for sensitive output, or capture_environment=False to
+    skip system metadata and automatic GPU monitoring.
+    """
     if resume and not run_id:
         raise ValueError("resume=True needs run_id")
     from .environment import collect
@@ -213,6 +217,9 @@ def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=No
         info.update(metadata)
     data = {"config": {} if config is None else config, "tags": [] if tags is None else tags,
             "resume": resume, "notes": notes, "metadata": info, "imported": imported}
+    # Older servers reject unknown metadata fields but ignore optional start fields.
+    if "gpu_error" in info:
+        data["gpu_error"] = info.pop("gpu_error")
     if name is not None:
         data["name"] = name
     if run_id is not None:
@@ -222,13 +229,13 @@ def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=No
     run = Run(Client(url, token, timeout), project or os.getenv("RUNATLAS_PROJECT", "default"), data, mode)
     if capture_environment and not imported:
         run.monitor_gpu(gpu_interval)
-    if console:
+    if not imported:
         from .console import Capture
         try:
-            run.capture = Capture(run)
+            if console or Capture.active():
+                run.capture = Capture(run, enabled=console)
         except Exception:
             run.finish("failed")
             raise
-    if not imported:
         _active.append(run)
     return run

@@ -19,7 +19,7 @@ Python 包包含网页、服务端和训练 SDK。在你的 Python 环境中从 
 python -m pip install runatlas
 ```
 
-如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.2-py3-none-any.whl`。
+如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.3-py3-none-any.whl`。
 
 ### 在本地使用
 
@@ -129,7 +129,7 @@ runatlas status
 no_proxy=127.0.0.1 python -m pip install --upgrade --no-index --find-links http://127.0.0.1:5093/sdk/ runatlas
 ```
 
-第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.2-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
+第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.3-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
 
 ### 2. 验证第一条曲线
 
@@ -144,7 +144,7 @@ runatlas demo
 ```python
 import runatlas
 
-with runatlas.init(project="my-first-project", name="baseline", console=True) as run:
+with runatlas.init(project="my-first-project", name="baseline") as run:
     for step, loss in enumerate([1.2, 0.9, 0.6]):
         run.log({"train/loss": loss}, step=step)
     print(run.url)
@@ -176,7 +176,7 @@ RunAtlas 按**训练进程所在的机器**选择采集方式。用 Mac 打开�
 Windows PowerShell 用户可以从「快速上手」下载安装包，在下载目录执行以下命令。仅在自动查找失败时设置最后一行，路径需按实际安装位置调整。
 
 ```powershell
-python -m pip install --upgrade .\runatlas-0.8.2-py3-none-any.whl
+python -m pip install --upgrade .\runatlas-0.8.3-py3-none-any.whl
 runatlas login --url http://127.0.0.1:5093
 runatlas status
 $env:RUNATLAS_NVIDIA_SMI = 'C:\Windows\System32\nvidia-smi.exe'
@@ -330,7 +330,6 @@ import runatlas
 
 with runatlas.init(
     name="基线实验",
-    console=True,
     config={"lr": 1e-5, "batch_size": 16},
     tags=["baseline"],
 ) as run:
@@ -388,6 +387,7 @@ python -m runatlas sync --url http://127.0.0.1:5093
 - `runatlas.init()`、`run.sh run`、`import --follow` 默认每 **5 秒**采样一次。采样在上报进程所在的机器执行，跟随日志时请在训练机上运行。看板容器无需 GPU 权限。普通历史导入跳过采样，缺失的历史读数无法补录。
 - 通过 `RUNATLAS_GPU_INTERVAL=10` 改成每 10 秒一次，设为 `0` 关闭。SDK 也可传 `gpu_interval=10` 或 `gpu_interval=0`，优先于环境变量。关闭环境采集会同时关闭默认 GPU 采样。网页刷新频率单独设置。
 - 只采集主进程所在机器可见的 NVIDIA GPU。按 `CUDA_VISIBLE_DEVICES` 筛选，未设置时参考 `NVIDIA_VISIBLE_DEVICES`。数值覆盖整张卡，包括同一张卡上的其他进程。没有 `nvidia-smi` 时跳过，不支持的传感器留空。
+- 在 **Overview → System & hardware** 和 **GPU** 页可查看训练端的 `nvidia-smi` 错误。SDK 上报退出码、超时或驱动诊断摘要，最多 512 个字符。采集中断时保留已有曲线，收到有效采样后自动清除提示。仅升级看板无法补回旧 SDK 未上传的错误。
 - 采样在后台执行，实验结束时停止。在 SDK 的自动和离线模式下，待补传的采样可随其他事件写入磁盘。仅在线模式下，采集线程最多保留 120 组未发送读数，进程退出后这些读数会丢失。
 
 ## 查看终端输出
@@ -396,7 +396,7 @@ python -m runatlas sync --url http://127.0.0.1:5093
 
 有三种采集方式，按训练方式选一种即可。
 
-1. **Python SDK**。在 `runatlas.init` 里设置 `console=True`，会把当前 Python 进程对 `sys.stdout` 和 `sys.stderr` 的文本写入同时发到本机终端和网页。默认关闭，避免意外上传敏感内容。一次只在一个实验中开启，使用 `with` 或调用 `run.finish()` 恢复原始输出。需单独写一行时可用 `run.log_console("message", stream="stderr")`。
+1. **Python SDK**。`runatlas.init()` 默认把 Python 的 `sys.stdout` 和 `sys.stderr` 同步到本机终端和看板。若输出包含密钥或其他敏感信息，请设置 `console=False`。嵌套时由最内层实验接收，关闭该层采集也不会把输出转给外层。使用 `with` 或调用 `run.finish()` 恢复原始输出。需单独写一行时可用 `run.log_console("message", stream="stderr")`。
 2. **命令行**。用下方 `run` 包装本机命令。它从子进程管道采集两路输出，适合已有脚本、原生库或多进程任务。只记录命令实际输出的文本，数值指标需通过 SDK 或导入日志单独写入同一个实验。包装器保留子进程退出码，不要对同一命令再开启 SDK 自动采集。
 3. **历史日志**。导入时加 `--console-log train.log`，相对路径从每个 `metrics.jsonl` 所在目录解析。省略后只导入指标及配置。历史文本按原顺序标记为 Imported，不推测原先的 stdout、stderr 或时间。重复导入会核对已有行并补齐新行，遇到不同内容会停止并报错。`--follow` 只持续跟随指标文件。
 
@@ -504,6 +504,7 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 
 ### 工作区
 
+- 工作区默认显示所有实验，包括新导入的记录和两次刷新之间就结束的短任务。眼睛图标隐藏的实验会按项目保存在当前浏览器中，重新运行也保持隐藏。Filters 继续生效。单条实验的 Charts 只显示当前实验。
 - 「我的工作区」标题栏和图表搜索栏固定在黑色顶栏下方。向下浏览时仍可搜索图表、调整布局和还原已收起的面板。
 - 点击左侧眼睛图标叠加或隐藏曲线。点击实验名称旁的色点可选择 12 种[预设颜色](../assets/run-colors.png)或自定义颜色。该颜色用于这个实验在各张图表中的曲线，单独设置了颜色的曲线保留自己的配色。
 - 对比多个实验时，图例按面板宽度居中排列，最多显示两行。点击「+N」可查看全部曲线的完整名称和最新值，选中一条可单独设置平滑。收起的图例不影响曲线绘制或导出。鼠标移到图中可对比指定位置的数值。
@@ -537,6 +538,8 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 回收站按项目独立保存。从移入时刻起保留 **30 × 24 小时**，即使网页关闭也会计时。服务端在启动时和运行期间每分钟检查过期记录。到期后无法恢复，清理时永久删除该实验的指标、日志、配置、备注和上传文件的全部版本。清理不涉及训练目录里的原文件。回收站占用计入项目总用量，清理后 SQLite 释放的页可由后续写入复用。
 
 ### 添加计算面板
+
+开启自动刷新时，打开的编辑器会同步新增指标和预览曲线，保留已选来源、名称和公式。新实验上报公式所需的同一步数据后，已保存的计算面板也会自动显示它的曲线。
 
 1. 点击图表工具栏的 [Add panel（添加面板）](../assets/calculated-panel.png)，填写名称，为 A、B 选择来源面板。可继续添加输入，最多用到 Z。
 2. 输入公式，例如为 A 选择 `train/q_loss`，为 B 选择 `train/value_loss`，用 `A + B` 查看两项损失之和。公式支持数字、括号和加减乘除。预览显示未平滑曲线、有效实验数和数据点数。

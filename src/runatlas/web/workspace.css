@@ -252,6 +252,12 @@ select:focus-visible {outline:2px solid var(--blue);outline-offset:1px}
 .gpu-summary {gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px;padding:16px 0 5px}
 .gpu-summary strong {color:var(--strong);font-size:15px}
 .gpu-summary .action {height:30px}
+.gpu-error,.empty.gpu-failed h2 {color:var(--error)}
+.gpu-summary .gpu-error,.empty.gpu-failed p {
+  flex-basis:100%;min-width:0;overflow-wrap:anywhere;border-radius:6px;
+  padding:10px 12px;background:var(--error-bg);color:var(--error);font-size:13px
+}
+.empty.gpu-failed p {max-width:640px;margin:12px auto}
 .gpu-note {font-size:12px;line-height:1.6;color:var(--muted);margin:2px 0 16px}
 .gpu-grid {--cols:2}
 .gpu-grid .metric-values {display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:4px 10px;overflow:visible;padding:4px 8px}

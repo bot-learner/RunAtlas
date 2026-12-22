@@ -62,14 +62,17 @@ function exportStream(response, signal, report) {
 }
 
 function exportNotice(key, detail) {
+  showNotice(key, detail, key === "exportFailed");
+}
+
+function showNotice(key, detail, failed = false) {
   const stack = $("export-notices");
-  const failed = key === "exportFailed";
   const notice = el("div","row export-notice" + (failed ? " failed" : ""));
   const text = el("div");
   text.append(el("strong","",tr(key)),el("div","caption",detail));
   notice.append(icon(failed ? "info" : "check"),text);
   stack.append(notice);
-  // A background export can finish over another modal. Keep the notice
+  // A background request can finish over another modal. Keep the notice
   // independent of both that modal and the workspace's refresh messages.
   if (stack.showPopover) {
     if (stack.matches(":popover-open")) stack.hidePopover();

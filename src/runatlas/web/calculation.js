@@ -170,9 +170,12 @@ function initialInputs(sources, runs, points) {
 function editCalculation(key) {
   const existing = state.calculations.get(key);
   const blocked = dependents(state.calculations,key);
-  const sources = [...rawKeys(), ...state.calculations.keys()].filter(id => !blocked.has(id) &&
-    (!state.hiddenPanels.has(id) || Object.values(existing?.inputs ?? {}).includes(id)));
-  sources.sort((a,b) => priority(a) - priority(b) || panelName(a).localeCompare(panelName(b)));
+  function availableSources() {
+    return [...rawKeys(), ...state.calculations.keys()].filter(id => !blocked.has(id) &&
+      (!state.hiddenPanels.has(id) || Object.values(existing?.inputs ?? {}).includes(id)))
+      .sort((a,b) => priority(a) - priority(b) || panelName(a).localeCompare(panelName(b)));
+  }
+  let sources = availableSources();
   const dialog = $("calc-editor"), form = $("calc-form"), root = $("calc-inputs");
   const name = $("calc-name"), expression = $("calc-expression"), error = $("calc-error");
   const save = $("save-calc"), remove = $("delete-calc"), chart = $("calc-chart");
@@ -182,21 +185,23 @@ function editCalculation(key) {
   $("calc-title").textContent = tr(existing ? "editFormula" : "addPanel");
   save.textContent = tr(existing ? "save" : "addPanel");
   remove.hidden = !existing;
-  let dispose, frame;
-  function preview() {
-    dispose?.();
-    dispose = null;
+  let previewChart, frame;
+  function clearPreview() {
+    previewChart?.dispose();
+    previewChart = null;
     chart.replaceChildren();
     $("calc-export").replaceChildren();
+  }
+  function preview() {
     error.textContent = $("calc-count").textContent = "";
     $("calc-label").textContent = name.value.trim() || expression.value;
     save.disabled = true;
     let parsed;
     try { parsed = parseFormula(expression.value); }
-    catch { error.textContent = tr("formulaError"); return; }
+    catch { error.textContent = tr("formulaError"); return clearPreview(); }
     if (parsed.letters.some(letter => !inputs[letter])) {
       error.textContent = tr("formulaError");
-      return;
+      return clearPreview();
     }
     const runs = selected(), series = [];
     let points = 0;
@@ -212,17 +217,24 @@ function editCalculation(key) {
     }
     if (!series.length) {
       error.textContent = tr("noOverlap");
-      return;
+      return clearPreview();
     }
-    const box = el("div","plot"), tip = el("div","tip");
-    const badge = el("div","zoom-range");
-    badge.append(el("span"));
-    tip.hidden = true;
-    box.append(el("canvas"),el("canvas","cursor"),tip,badge);
-    chart.append(box);
-    const previewChart = drawChart(box,series,null,null);
-    dispose = previewChart.dispose;
-    $("calc-export").append(chartExportButton(previewChart,$("calc-label").textContent));
+    if (previewChart) previewChart.replaceSeries(series);
+    else {
+      const box = el("div","plot"), tip = el("div","tip");
+      const badge = el("div","zoom-range");
+      badge.append(el("span"));
+      tip.hidden = true;
+      box.append(el("canvas"),el("canvas","cursor"),tip,badge);
+      chart.append(box);
+      previewChart = drawChart(box,series,null,null);
+    }
+    const titleText = $("calc-label").textContent;
+    const download = $("calc-export");
+    if (!download.firstChild || download.dataset.title !== titleText) {
+      download.dataset.title = titleText;
+      download.replaceChildren(chartExportButton(previewChart,titleText));
+    }
     $("calc-count").textContent = tr("raw") + " · " + tr("formulaPreview",{n:series.length,total:runs.length,points});
     const title = name.value.trim();
     if (sources.some(id => panelName(id) === title) || state.hiddenPanels.has(title) ||
@@ -238,6 +250,23 @@ function editCalculation(key) {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(preview);
   }
+  function updateChoices(select, value) {
+    const choices = new Set(sources);
+    if (value) choices.add(value);
+    select.replaceChildren(...Array.from(choices,id => new Option(panelName(id),id)));
+    select.value = value;
+  }
+  // A live refresh can add a run or its first metric while a formula is being
+  // typed. Keep the same controls, draft, cursor and selected metric IDs.
+  dialog.refreshSources = () => {
+    const next = availableSources();
+    if (next.length !== sources.length || next.some((id,i) => id !== sources[i])) {
+      sources = next;
+      for (const select of root.querySelectorAll("select")) updateChoices(select,inputs[select.dataset.letter]);
+      $("add-source").disabled = Object.keys(inputs).length >= 26 || !sources.length;
+    }
+    schedule();
+  };
   function renderInputs() {
     root.replaceChildren();
     const letters = Object.keys(inputs).sort();
@@ -245,10 +274,8 @@ function editCalculation(key) {
       const row = el("div","row");
       const select = el("select");
       select.setAttribute("aria-label",tr("sources") + " " + letter);
-      const choices = new Set(sources);
-      if (inputs[letter]) choices.add(inputs[letter]);
-      for (const id of choices) select.add(new Option(panelName(id),id));
-      select.value = inputs[letter];
+      select.dataset.letter = letter;
+      updateChoices(select,inputs[letter]);
       select.onchange = () => {inputs[letter]=select.value; schedule();};
       const drop = button(tr("removeSource") + " " + letter,"icon",()=>{
         delete inputs[letter];
@@ -300,9 +327,8 @@ function editCalculation(key) {
   };
   dialog.onclose = () => {
     cancelAnimationFrame(frame);
-    dispose?.();
-    chart.replaceChildren();
-    $("calc-export").replaceChildren();
+    dialog.refreshSources = null;
+    clearPreview();
   };
   dialog.showModal();
   renderInputs();

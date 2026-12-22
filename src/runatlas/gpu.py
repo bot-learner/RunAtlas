@@ -10,6 +10,7 @@ import threading
 import time
 
 from .system.gpu import FIELDS, METRICS, query_gpus, sample
+from .system.gpu.nvidia import diagnostic
 
 
 def interval_seconds(value=None):
@@ -31,6 +32,7 @@ class GPUMonitor:
         self.stop = threading.Event()
         self.worker = threading.Thread(target=self._loop, name="runatlas-gpu", daemon=True)
         self.pending = deque(maxlen=120)
+        self.last_error = None
 
     def start(self):
         self.worker.start()
@@ -40,17 +42,30 @@ class GPUMonitor:
         self.stop.set()
         self.worker.join(timeout=5)
 
+    def _post(self, payload):
+        if self.send:
+            self.send("gpu", payload)
+        else:
+            self.client.request("POST", self.path, payload)
+
     def tick(self):
-        devices = sample()
+        # Only probe failures are driver errors. Upload failures are retried
+        # independently and must never be shown as nvidia-smi output.
+        try:
+            devices = sample()
+        except (OSError, subprocess.SubprocessError, ValueError, csv.Error) as exc:
+            error = diagnostic(exc)
+            if error != self.last_error:
+                print(f"[RunAtlas] {error}", file=sys.stderr)
+                self._post({"error": error})
+                self.last_error = error
+            return
         if devices:
             self.pending.append([int(time.time()), devices])
         if self.pending:
-            payload = {"samples": list(self.pending)}
-            if self.send:
-                self.send("gpu", payload)
-            else:
-                self.client.request("POST", self.path, payload)
+            self._post({"samples": list(self.pending)})
             self.pending.clear()
+            self.last_error = None
 
     def _loop(self):
         warned = False
@@ -59,8 +74,6 @@ class GPUMonitor:
             try:
                 self.tick()
                 warned = False
-            except FileNotFoundError:
-                return
             except (OSError, HTTPException, subprocess.SubprocessError, RuntimeError, ValueError, csv.Error) as exc:
                 if not warned:
                     print(f"[RunAtlas] GPU sampling interrupted ({exc}). Retrying.", file=sys.stderr)

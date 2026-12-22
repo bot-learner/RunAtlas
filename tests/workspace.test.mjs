@@ -10,6 +10,136 @@ for (const file of ["run-list.js","calculation.js","layout.js","hidden-panels.js
 const {runPage, matchesRules, parseFormula, calculatePoints, initialInputs, dependents} = ui;
 const plain = value => JSON.parse(JSON.stringify(value));
 
+function noteEditor() {
+  const run = {id:"r",name:"Run",notes:"old",revision:3};
+  const cached = {id:"r",revision:3};
+  const state = {project:"p",runs:[run],data:new Map([["r",cached]])};
+  const requests = [], notices = [], previews = [];
+  const view = createContext({
+    state, displayedRuns:"old", $:()=>({value:""}),
+    url:id=>"/api/projects/"+state.project+"/runs/"+id,
+    api:(path,data)=>new Promise((resolve,reject)=>requests.push({path,data,resolve,reject})),
+    document:{querySelectorAll:()=>[{dataset:{id:"r"},querySelector:()=>({})}]},
+    updateRunNote:(_,r)=>previews.push(r.notes),
+    showNotice:key=>notices.push(key)
+  });
+  const app = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
+  runInContext(app.slice(app.indexOf("const drafts ="),app.indexOf("function detail(")),view);
+  return {view,run,cached,requests,notices,previews};
+}
+
+test("notes appear before the PATCH resolves and a late list cannot undo the save", async () => {
+  const {view,run,cached,requests,previews} = noteEditor();
+  const refresh = view.fetchRuns("p");
+  const save = view.saveRunNotes(run,"new");
+  assert.deepEqual(previews,["new"]);
+  assert.equal(requests[1].data.notes,"new");
+  requests[1].resolve({revision:4});
+  await save;
+  assert.equal(cached.revision,4);
+  requests[0].resolve([{id:"r",notes:"old"}]);
+  assert.equal((await refresh)[0].notes,"new");
+  assert.equal(requests.length,2);
+  const clear = view.saveRunNotes(run,"");
+  assert.deepEqual(previews,["new",""]);
+  requests[2].resolve({revision:6});
+  await clear;
+  assert.equal(cached.revision,4,"a concurrent metric update still needs a refresh");
+});
+
+test("rapid edits are serialized and a failed edit keeps a draft and rolls back to the last save", async () => {
+  const {view,run,requests,notices,previews} = noteEditor();
+  const first = view.saveRunNotes(run,"one");
+  const second = view.saveRunNotes(run,"two");
+  assert.deepEqual(previews,["one","two"]);
+  assert.equal(requests.length,1);
+  requests[0].resolve({revision:4});
+  await first;
+  assert.equal(run.notes,"two");
+  requests[1].reject(new Error("offline"));
+  await second;
+  assert.deepEqual(previews,["one","two","one"]);
+  assert.deepEqual(notices,["noteSaveFailed"]);
+  assert.equal(runInContext('drafts.get(url("r"))',view),"two");
+});
+
+function selection(runs, prefs = {}) {
+  const view = createContext({
+    state:{},
+    getPref:(key,fallback) => prefs[key] ?? fallback,
+    setPref:(key,value) => { prefs[key] = value; }
+  });
+  runInContext(readFileSync(new URL("../src/runatlas/web/run-list.js",import.meta.url),"utf8"),view);
+  view.state.hiddenRuns = view.loadHiddenRuns(runs);
+  view.visible = () => runs.filter(view.runShown).map(run => run.id);
+  return view;
+}
+
+test("all runs appear by default, including short jobs and imports that never appeared as running", () => {
+  const runs = Array.from({length:7},(_,i)=>({id:String(i),status:"finished"}));
+  const view = selection(runs);
+  assert.equal(view.visible().length,7);
+  view.setRunVisible("1",false);
+  runs.push({id:"live",status:"running"},{id:"quick",status:"finished"},
+    {id:"import",status:"finished",metadata:{source:"import"}},
+    {id:"error",status:"failed"},{id:"cancel",status:"stopped"});
+  runs[1].status = "running";
+  assert.deepEqual(view.visible(),["0","2","3","4","5","6","live","quick","import","error","cancel"]);
+  view.setRunVisible("1",true);
+  assert.equal(view.visible().length,runs.length);
+});
+
+test("hidden IDs survive reloads while new IDs join, even when the previous page was entirely hidden", () => {
+  const runs = [{id:"first"},{id:"second"}];
+  const prefs = {chosen:["first"],hiddenRuns:["first","second"]};
+  assert.deepEqual(selection(runs,prefs).visible(),[]);
+  runs.unshift({id:"new",status:"finished"});
+  assert.deepEqual(selection(runs,prefs).visible(),["new"]);
+  assert.deepEqual(selection(runs,{}).visible(),["new","first","second"]);
+});
+
+test("migrate legacy eye choices once without treating later runs as hidden", () => {
+  const prefs = {chosen:["saved"]};
+  const runs = [{id:"saved",status:"finished"},{id:"hidden",status:"running"}];
+  assert.deepEqual(selection(runs,prefs).visible(),["saved"]);
+  runs.unshift({id:"fresh",status:"finished"});
+  assert.deepEqual(selection(runs,prefs).visible(),["fresh","saved"]);
+  const empty = {chosen:[]};
+  selection([],empty);
+  assert.deepEqual(selection([runs[0]],empty).visible(),["fresh"]);
+});
+
+test("large selections retry throttled reads, keep ordering and stop on a project switch", async () => {
+  const source = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
+  const paths = Array.from({length:100},(_,i)=>String(i));
+  let now = 0, active = 0, peak = 0;
+  const calls = [];
+  const view = createContext({
+    state:{generation:1},performance:{now:()=>now},
+    setTimeout(resolve,ms) { now += ms; resolve(); },
+    accountHeaders:()=>({}),
+    async fetch(path) {
+      calls.push(path);
+      peak = Math.max(peak,++active);
+      await Promise.resolve();
+      active--;
+      if (calls.length === 8 && path === "2") return new Response(null,{status:429,headers:{"Retry-After":"1"}});
+      return new Response(path);
+    }
+  });
+  runInContext(source.slice(source.indexOf("async function apiResponse("),source.indexOf("async function api(")),view);
+  runInContext(source.slice(source.indexOf("async function readSeries("),source.indexOf("async function loadMetrics(")),view);
+  const rows = await view.readSeries(paths,1,undefined,response => response.text());
+  assert.deepEqual([...rows],paths);
+  assert.equal(calls.length,101);
+  assert.equal(peak,8);
+  assert.ok(now >= 1000);
+  calls.length = 0;
+  view.state.generation = 2;
+  await view.readSeries(paths,2,undefined,() => { view.state.generation++; });
+  assert.equal(calls.length,8);
+});
+
 test("the batch checkbox is page-scoped and does not discard earlier selections", () => {
   const rows = [{id:"a"},{id:"b"}], selection = new Set(["c"]), check = {};
   ui.toggleSelection(selection,[rows[0]],true);
@@ -218,6 +348,26 @@ test("deleting a row that removes the scrollbar keeps the view across an unchang
   onResize();
   assert.equal(style.minHeight,undefined);
   assert.equal(events.size,0);
+});
+
+test("applying smoothing updates only the edited chart without rebuilding the scrollable grid", () => {
+  const source = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
+  const cards = ["loss","train/accuracy"].map(metric => ({dataset:{metric}}));
+  const calls = [];
+  const view = createContext({
+    $:() => ({querySelectorAll:() => cards}),
+    mountedPanels:new WeakMap(cards.map(card => [card,{
+      updateSeries() { calls.push(card.dataset.metric); return true; }
+    }])),
+    render:() => assert.fail("the workspace must stay mounted")
+  });
+  runInContext(source.slice(source.indexOf("function refreshPanel("),source.indexOf("function refreshGrid(")),view);
+  view.refreshPanel("train/accuracy");
+  assert.deepEqual(calls,["train/accuracy"]);
+  // A live refresh may have removed the metric while its editor was open.
+  cards.pop();
+  view.refreshPanel("train/accuracy");
+  assert.deepEqual(calls,["train/accuracy"]);
 });
 
 test("live updates reuse chart instances until the layout or series identities change", () => {

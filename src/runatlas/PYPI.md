@@ -28,10 +28,12 @@ started the server. Use `runatlas serve --help` to choose a port or data directo
 With the dashboard running, try this example in Python. Replace the sample
 values with metrics from your training loop.
 
+The SDK records Python output and system details by default. Pass `console=False` if output may contain secrets. Use `capture_environment=False` to disable system details and automatic GPU monitoring independently.
+
 ```python
 import runatlas
 
-with runatlas.init(project="vision-demo", name="Baseline", console=True) as run:
+with runatlas.init(project="vision-demo", name="Baseline") as run:
     print(run.url)
     for step, loss in enumerate([0.82, 0.57, 0.32], start=1):
         run.log({"train/loss": loss}, step=step)

@@ -15,6 +15,16 @@
   border-radius: 20px;
 }
 .demo-badge:hover {background:#1a4842}
+.demo-move {
+  position:fixed;z-index:40;bottom:20px;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:calc(100vw - 24px);padding:6px 8px;flex-wrap:wrap;
+  border:1px solid var(--border);border-radius:10px;background:var(--surface);
+  box-shadow:0 4px 18px #0002;font-size:13px
+}
+.demo-move-action {flex:1;min-width:0;padding:7px 8px;color:var(--teal);font-weight:600;white-space:normal}
+.demo-move-action:hover {text-decoration:underline}
+.demo-move [role=status]:empty {display:none}
+.demo-move [role=status]:not(:empty) {width:100%;padding:4px 8px;color:var(--error)}
 .demo-badge span:last-child {display:none}
 .demo-reset {
   height: 30px;

@@ -3,6 +3,7 @@ import csv
 import math
 import ntpath
 import os
+import re
 import shutil
 import subprocess
 
@@ -65,6 +66,30 @@ def available():
     return bool(_mask() and _executable())
 
 
+def diagnostic(exc):
+    """Keep driver diagnostics, not subprocess arguments or environment dumps."""
+    if isinstance(exc, subprocess.CalledProcessError):
+        reason = f"exit code {exc.returncode}"
+    elif isinstance(exc, subprocess.TimeoutExpired):
+        reason = f"timed out after {exc.timeout}s"
+    elif isinstance(exc, OSError):
+        reason = exc.strerror or type(exc).__name__
+    else:
+        reason = str(exc) or type(exc).__name__
+    # NVML errors can be printed to stdout instead of stderr, even on failure.
+    for stream in ("stderr", "stdout"):
+        text = getattr(exc, stream, None)
+        if isinstance(text, bytes):
+            text = text.decode("utf-8", "replace")
+        if text and text.strip():
+            reason += " · " + text.strip()
+            break
+    reason = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", reason)
+    reason = " ".join("".join(c if c.isprintable() else " " for c in reason).split())
+    reason = re.sub(r"(?i)\b(token|api[_-]?key|password|secret|bearer)\b[\s:=]+\S+", r"\1 [redacted]", reason)
+    return ("nvidia-smi: " + reason)[:512]
+
+
 def query_gpus(fields):
     """Keep physical indices and respect the training process's device mask."""
     mask = _mask()
@@ -77,11 +102,14 @@ def query_gpus(fields):
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if platform.name() == "Windows" else 0
     output = subprocess.check_output(
         [executable, "--query-gpu=index,uuid," + fields, "--format=csv,noheader,nounits"],
-        stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=2, creationflags=flags,
+        stderr=subprocess.PIPE, encoding="utf-8", errors="replace", timeout=2, creationflags=flags,
     )
     width = 3 + fields.count(",")
     devices = [[cell.strip() for cell in row] for row in csv.reader(output.splitlines(), skipinitialspace=True)
                if len(row) == width and row[0].strip().isdigit()]
+    if not devices and output.strip() and not output.strip().startswith("No devices were found"):
+        raise ValueError(output.strip() if "NVML" in output or "NVIDIA-SMI" in output
+                         else "Unexpected GPU query output")
     if mask.lower() != "all":
         selected = []
         for spec in mask.split(","):
@@ -125,4 +153,8 @@ def sample():
             values["memory_used_pct"] = round(100 * values["memory_used_mib"] / values["memory_total_mib"], 2)
         if values:
             devices[index] = values
+    if not devices and _mask():
+        if not _executable():
+            raise FileNotFoundError(2, "Executable missing or not executable on training host")
+        raise ValueError("No usable readings for visible GPUs")
     return devices

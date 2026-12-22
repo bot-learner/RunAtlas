@@ -38,7 +38,7 @@ with runatlas.init(project="vision", name="baseline", config={"lr": 1e-4}) as ru
 
 1. 用实际项目 ID、训练配置和指标替换示例值。把 `init` 放到循环外。单实验可直接调 `runatlas.log`，多个实验交错写入时用各自的 `run.log`。
 2. 分布式训练只在全局主进程创建 Run 并上报。所有进程照常训练，指标的分布式归约也要由所有相关进程参加。梯度累积时沿用优化器更新步数，区分 `train/` 和 `val/`。同一步同名指标会覆盖。
-3. 写入有限的 Python 数值。单元素张量可用 `.item()`。需要终端日志时选 `console=True` 或 `run.log_console(...)`。用 `run.save(path)` 上传已写完的文件。不要把凭据放进配置、日志或附件。
+3. 写入有限的 Python 数值。单元素张量可用 `.item()`。默认采集 Python 终端输出和系统信息。输出可能含凭据时用 `console=False`，再用 `run.log_console(...)` 记录指定消息。用 `capture_environment=False` 关闭系统信息和 GPU 自动采集。用 `run.save(path)` 上传已写完的文件。
 4. 续训时把 `run.id` 和项目 ID 随训练检查点保存，恢复时用原项目和 `run_id=原ID, resume=True`。模型和优化器由原训练程序恢复。优先用 `with` 处理结束状态，避免异常时仍上报 `finished`。
 5. 地址和密钥沿用现有登录或 `RUNATLAS_URL`、`RUNATLAS_TOKEN`。确认安装环境可用 `python -m runatlas --version`。只读检查用 `runatlas status` 或 `Client.request("GET", ...)`。要验证写入时，使用隔离的临时实例或指定的测试项目。仅需检查序列化时用临时 `RUNATLAS_CACHE_DIR` 和 `mode="offline"`，不要对用户已有队列做全量同步。
 

@@ -62,7 +62,10 @@ class Forwarder:
 
 class Tee:
     def __init__(self, original, name, sender):
-        self.original, self.name, self.sender = original, name, sender
+        self.previous = original
+        self.original = original.original if isinstance(original, Tee) else original
+        self.name, self.sender = name, sender
+        self.detached = False
         self.buffered = ""
         self.lock = threading.RLock()
         self.pid = os.getpid()
@@ -75,6 +78,8 @@ class Tee:
             return self.original.write(text)
         with self.lock:
             result = self.original.write(text)
+            if self.sender is None or self.detached:
+                return result
             lines = (self.buffered + text).replace("\r\n", "\n").replace("\r", "\n").split("\n")
             self.buffered = lines.pop()
             for line in lines:
@@ -88,7 +93,7 @@ class Tee:
     def flush(self):
         with self.lock:
             self.original.flush()
-            if self.buffered:
+            if self.buffered and self.sender is not None and self.pid == os.getpid():
                 self.sender.put(self.name, self.buffered)
                 self.buffered = ""
 
@@ -98,28 +103,42 @@ class Tee:
 
 
 class Capture:
-    def __init__(self, run):
-        if any(isinstance(s, Tee) for s in (sys.stdout, sys.stderr)):
-            raise RuntimeError("Another RunAtlas run is capturing this process")
-        self.sender = Forwarder(run)
+    @staticmethod
+    def active():
+        return any(isinstance(s, Tee) for s in (sys.stdout, sys.stderr))
+
+    def __init__(self, run, *, enabled=True):
+        self.sender = Forwarder(run) if enabled else None
         self.tees = {}
         for name in ("stdout", "stderr"):
             stream = getattr(sys, name)
             if stream is not None:
-                self.tees[name] = Tee(stream, name, self.sender)
-                setattr(sys, name, self.tees[name])
+                # Nested runs write directly to the terminal. Even a run with
+                # console=False must keep its output out of the outer run.
+                tee = Tee(stream, name, self.sender)
+                self.tees[name] = tee
+                setattr(sys, name, tee)
 
     def close(self):
         for name, tee in self.tees.items():
+            tee.detached = True
             if getattr(sys, name) is tee:
-                setattr(sys, name, tee.original)
+                previous = tee.previous
+                while isinstance(previous, Tee) and (previous.detached or previous.pid != os.getpid()):
+                    previous = previous.previous
+                setattr(sys, name, previous)
+        if self.sender is None:
+            return
         try:
             for tee in self.tees.values():
                 tee.flush()
+                tee.sender = None
         finally:
             self.sender.close()
 
     def exception(self, exc_type, exc, tb):
+        if self.sender is None:
+            return
         for line in "".join(traceback.format_exception(exc_type, exc, tb)).splitlines():
             for i in range(0, max(1, len(line)), CHUNK):
                 self.sender.put("stderr", line[i:i+CHUNK])

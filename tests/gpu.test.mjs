@@ -60,6 +60,14 @@ test("the GPU progress bar distinguishes initial download, first sample and fini
   assert.deepEqual(ui.renderGpu(),[true,"loadingGpu"]);
   await ui.fetchGpuSamples(1);
   assert.deepEqual(ui.renderGpu(),[false,"waitingGpu"]);
+  run.metadata.gpu_error = "nvidia-smi: exit code 9 · NVML failed";
+  ui.empty = (title,detail) => ({title,detail,classList:{add() {}},setAttribute() {}});
+  const error = ui.renderGpu();
+  assert.equal(error.title,"gpuError");
+  assert.equal(error.detail,run.metadata.gpu_error);
+  delete run.metadata.gpu_error;
+  assert.deepEqual(ui.renderGpu(),[false,"waitingGpu"]);
+  ui.empty = title => title;
   run.status = "finished";
   assert.equal(ui.renderGpu(),"noGpuSamples");
   run.status = "running";

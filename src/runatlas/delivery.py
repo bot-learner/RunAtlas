@@ -50,7 +50,15 @@ def transmit(client, project, run, kind, data, event, stamp, source=None):
         return client.request("PATCH", path, data, event=event, timestamp=stamp)
     if kind not in ("logs", "log", "gpu"):
         raise ValueError("Unknown RunAtlas operation")
-    return client.request("POST", path + "/" + kind, data, event=event)
+    try:
+        return client.request("POST", path + "/" + kind, data, event=event)
+    except RuntimeError as exc:
+        # A pre-diagnostics server cannot consume this optional event. Do not
+        # let it block subsequent metrics and finish events in the offline queue.
+        if (kind == "gpu" and "error" in data and str(exc).startswith("HTTP 400:")
+                and "Expected 1 to 120 GPU samples" in str(exc)):
+            return {"received": 0}
+        raise
 
 
 class Outbox:

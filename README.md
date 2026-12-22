@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://bot-learner.github.io/RunAtlas/" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.svg" width="320" alt="Try the interactive demo online"></a><br>
-  <sub>3 projects &nbsp;·&nbsp; 15 simulated runs &nbsp;·&nbsp; <a href="demo/README.md">Run locally</a><br>On GitHub, Ctrl+click or ⌘+click to open in a new tab.</sub>
+  <a href="https://bot-learner.github.io/RunAtlas/?from=github" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.svg" width="320" alt="Try the interactive demo online"></a><br>
+  <sub>3 projects &nbsp;·&nbsp; 15 simulated runs &nbsp;·&nbsp; <a href="demo/README.md">Run locally</a><br>Ctrl+click or ⌘+click opens a new tab directly. You can also move the demo to a new tab after it opens.</sub>
 </p>
 
 <p align="center">
@@ -57,10 +57,12 @@ Open [your dashboard](http://127.0.0.1:5093/). To see your first curves, run `ru
 
 Save this as `example.py` and run `python example.py` to record three steps of sample training and validation loss.
 
+The SDK records Python output and system details by default. Pass `console=False` if output may contain secrets. Use `capture_environment=False` to disable system details and automatic GPU monitoring independently.
+
 ```python
 import runatlas
 
-with runatlas.init(project="vision-demo", name="Baseline", console=True) as run:
+with runatlas.init(project="vision-demo", name="Baseline") as run:
     print(run.url)
     for step, (train, val) in enumerate([(1.2, 1.3), (0.8, 0.9), (0.5, 0.7)], start=1):
         run.log({"train/loss": train, "val/loss": val}, step=step)

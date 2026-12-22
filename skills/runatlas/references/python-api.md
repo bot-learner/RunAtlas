@@ -1,6 +1,6 @@
 # RunAtlas Python API
 
-适用于 RunAtlas 0.8.2。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
+适用于 RunAtlas 0.8.3。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
 
 [创建实验](#创建实验) · [记录数据](#记录数据) · [状态与续训](#状态与续训) · [离线补传](#离线补传) · [查询已有实验](#查询已有实验)
 
@@ -12,7 +12,7 @@
 runatlas.init(
     project=None, name=None, *,
     config=None, tags=None, notes="", run_id=None, resume=False,
-    url=None, token=None, timeout=10, console=False,
+    url=None, token=None, timeout=10, console=True,
     metadata=None, capture_environment=True, imported=False,
     gpu_interval=None, mode=None,
 )
@@ -24,11 +24,11 @@ runatlas.init(
 | `config`、`tags`、`notes` | 超参数用可序列化为 JSON 的字典，标签用字符串列表（最多 64 项，每项最多 80 个字符），备注最多 10,000 个字符。 |
 | `run_id`、`resume` | 默认生成新 ID。续写需显式设定两者。项目 ID 和实验 ID 均匹配 `[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}`。 |
 | `url`、`token`、`timeout` | 看板根地址、访问密钥、单次请求超时秒数。显式值优先，其次是 `RUNATLAS_URL`、`RUNATLAS_TOKEN`，再使用已保存的登录。默认地址为 `http://127.0.0.1:5093`。地址改变时不会自动带上原地址保存的密钥。 |
-| `console` | 默认关闭。开启时同步当前 Python 进程的 stdout 和 stderr，一次只在一个实验中开启。重复调用 `log_console` 会重复记录同一条消息。 |
+| `console` | 默认开启。将 Python 进程的 stdout 和 stderr 同步到最近打开的普通实验。输出可能含敏感信息时用 `console=False`。嵌套时关闭内层采集也会暂停外层采集。 |
 | `capture_environment`、`metadata` | 默认采集系统信息，可用字典覆盖，关闭自动采集后仍可显式传入。字段见下文。 |
 | `gpu_interval` | 采样间隔秒数，优先于 `RUNATLAS_GPU_INTERVAL`，默认 5 秒，0 关闭。关闭环境采集也会关闭自动 GPU 采样。 |
 | `mode` | `auto`、`offline` 或 `online`。省略时取 `RUNATLAS_MODE`，默认 `auto`。 |
-| `imported` | 供历史导入器使用。设为 `True` 会强制在线，跳过自动环境采集，不成为模块当前实验。导入已有日志优先用 [CLI](usage.md#导入与跟随日志)。 |
+| `imported` | 供历史导入器使用。设为 `True` 会强制在线，跳过环境和终端自动采集，不成为模块当前实验。导入已有日志优先用 [CLI](usage.md#导入与跟随日志)。 |
 
 `metadata` 支持的文本字段为 `author`、`hostname`、`os`、`python_version`、`gpu_type`、`cpu_type`、`python_executable`、`program`、`driver_version`、`memory_label`、`source_note`。非负整数字段为 `cpu_count`、`gpu_count`、`memory_bytes`。仅历史导入时可传 `started_at`、`ended_at`（Unix 秒）和 `tracked_seconds`。自定义超参数放在 `config` 中。
 

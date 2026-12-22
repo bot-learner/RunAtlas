@@ -20,9 +20,11 @@ def query_gpus(fields):
     return _backend().query_gpus(fields)
 
 
-def gpu_info():
+def gpu_info(*, diagnose=False):
     devices = query_gpus("name,driver_version")
     if not devices:
+        if diagnose and _backend() is nvidia and nvidia._mask() and not nvidia.available():
+            return {"gpu_count": 0, "gpu_error": "nvidia-smi: Executable missing or not executable on training host"}
         return {"gpu_count": 0}
     return {"gpu_count": len(devices), "gpu_type": ", ".join(dict.fromkeys(d[2] for d in devices)),
             "driver_version": devices[0][3]}
