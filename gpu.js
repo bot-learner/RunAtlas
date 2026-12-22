@@ -85,7 +85,21 @@ async function exportGpu(run) {
   }
 }
 
-function renderGpu(content) {
+function gpuPanelKeys() {
+  if (!gpuHistory?.cards.size) return [];
+  const devices = panelRuns();
+  return Object.keys(gpuMetrics).map(metric => "@gpu/" + metric)
+    .filter(key => !state.hiddenGpu.has(key) && devices.some(device => device.series.has(key)));
+}
+
+function updateGpuSummary(bar,run) {
+  bar.querySelector("strong").textContent = run.metadata.gpu_type || "GPU";
+  bar.querySelector(".count").textContent = gpuHistory.cards.size;
+  bar.querySelector(".readings").textContent = tr("gpuReadings",{n:gpuHistory.count});
+  bar.querySelector(".updated").textContent = tr("updated") + " " + new Date(1000*gpuHistory.last).toLocaleTimeString(locale);
+}
+
+function renderGpu(content,keys) {
   const run = current();
   if (gpuHistory?.path !== url(run.id) + "/gpu") {
     return metricProgress(true,"loadingGpu");
@@ -97,17 +111,12 @@ function renderGpu(content) {
     return empty(tr("noGpuSamples"),tr("gpuMissing"));
   }
   const bar = el("div","row gpu-summary");
-  bar.append(el("strong","",run.metadata.gpu_type || "GPU"),
-    el("span","count",gpuHistory.cards.size),el("span","",tr("gpuReadings",{n:gpuHistory.count})),
-    el("span","",tr("updated") + " " + new Date(1000*gpuHistory.last).toLocaleTimeString(locale)),
+  bar.append(el("strong"),el("span","count"),el("span","readings"),el("span","updated"),
     el("div","spacer"),button("CSV","action",()=>exportGpu(run),"download"));
+  updateGpuSummary(bar,run);
   const grid = el("div","grid gpu-grid");
   bindPanelSorting([], {resizeOnly:true});
-  for (const metric of Object.keys(gpuMetrics)) {
-    const key = "@gpu/" + metric;
-    if (state.hiddenGpu.has(key) || !panelRuns().some(device => device.series.has(key))) continue;
-    mountPanel(grid,key);
-  }
+  for (const key of keys) mountPanel(grid,key);
   if (!grid.childElementCount && state.hiddenGpu.size) {
     hiddenEmpty();
     content.prepend(bar);
