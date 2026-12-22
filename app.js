@@ -1,0 +1,1010 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const statusRing = "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 ";
+const paths = {
+  motion:"M2 6h7M4 12h3M2 18h7M12 6l9 6-9 6z",
+  cube:"m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7 5l9 5",
+  projects:"M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z",
+  star:"m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7.1-6.3-3.4-6.3 3.4 1.2-7.1-5.1-5 7.1-1z",
+  trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+  archive:"M3 12h5l2 3h4l2-3h5M6 5 3 12v7h18v-7l-3-7M12 2v8m-3-3 3 3 3-3",
+  select:"M3 5l2 2 4-4M3 12l2 2 4-4M3 19l2 2 4-4M12 5h9m-9 7h9m-9 7h9",
+  restore:"M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l3 2",
+  plus:"M12 5v14M5 12h14",
+  filter:"M3 5h18l-7 8v5l-4 2v-7Z",
+  previous:"m15 6-6 6 6 6", next:"m9 6 6 6-6 6",
+  storage:"M10 3a9 9 0 1 0 11 11H10z M13 2v9h9a9 9 0 0 0-9-9Z",
+  grip:"M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01",
+  more:"M5 12h.01M12 12h.01M19 12h.01",
+  note:"M5 3h14a2 2 0 0 1 2 2v10l-6 6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM15 21v-6h6M7 8h10M7 12h6",
+  palette:"M12 3a9 9 0 0 0 0 18h1a2 2 0 0 0 1.5-3.3 2.2 2.2 0 0 1 1.7-3.7H18a3.5 3.5 0 0 0 3.5-3.5C21.5 6.5 17 3 12 3ZM7.5 11a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0ZM11 7a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0ZM16 7.5a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Z",
+  check:"m5 12 4 4 10-10",
+  finished:statusRing + "M8 12l3 3 5-6",
+  running:statusRing + "M10 8l6 4-6 4z",
+  failed:statusRing + "M9 9l6 6m0-6-6 6",
+  stopped:statusRing + "M9 9h6v6H9z",
+  globe:"M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0 M2.5 12h19 M12 2.5C6.5 7 6.5 17 12 21.5 17.5 17 17.5 7 12 2.5",
+  moon:"M20.8 14.5A9.3 9.3 0 0 1 9.5 3.2a9.3 9.3 0 1 0 11.3 11.3Z",
+  sun:"M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5",
+  zoom:"M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0 M15.5 15.5 21 21 M7.5 10.5h6 M10.5 7.5v6",
+  edit:"M15 5l4 4M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1z",
+  arrow:"M5 12h14m-6-6 6 6-6 6", back:"M19 12H5m6-6-6 6 6 6",
+  eye:"M2 12q10-15 20 0-10 15-20 0 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  hidden:"M2 12q10-15 20 0-10 15-20 0 M3 3l18 18",
+  info:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7h.01",
+  gpu:"M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
+  terminal:"M3 4h18v16H3z M7 9l3 3-3 3m6 0h4",
+  collapse:"M4 4h16v16H4zM10 4v16m6-11-3 3 3 3",
+  file:"M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h5",
+  upload:"M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6",
+  copy:"M9 8h12v13H9z M15 5V3H3v13h3",
+  fold:"M6 4l6 6 6-6M6 20l6-6 6 6", down:"m6 9 6 6 6-6",
+  folder:"M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  search:"M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0 M15.5 15.5 21 21",
+  menu:"M3 6h18M3 12h18M3 18h18", close:"M6 6l12 12M6 18 18 6",
+  refresh:"M20 11a8 8 0 1 0-1.7 6M20 4v7h-7",
+  help:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.3c-1.6 1-2 1.1-2 2.5M12 17h.01",
+  database:"M20 5.5a8 3 0 1 1-16 0 8 3 0 1 1 16 0 M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0",
+  chart:"M3 3v18h18M7 15l4-5 4 2 6-7",
+  table:"M3 4h18v16H3zM3 10h18M10 10v10",
+  expand:"M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6",
+  pin:"M13 3l8 8-4 1-4 5-1 4-9-9 4-1 5-4zM4 20l4-4",
+  download:"M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5",
+  reset:"M3 4v6h6M3 10a9 9 0 1 1 1 7"
+};
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS(svg.namespaceURI, "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", paths[name]);
+  svg.append(path);
+  return svg;
+}
+function el(tag, cls = "", text) {
+  const node = document.createElement(tag);
+  node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function button(label, cls, action, symbol) {
+  const b = el("button", cls, cls.split(" ").includes("icon") ? "" : label);
+  b.type = "button";
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  if (symbol) b.prepend(icon(symbol));
+  b.onclick = action;
+  return b;
+}
+const state = {
+  projects:[], scope:"all",
+  batch:null, trashCount:0, hover:"",
+  calculations:new Map(), derived:new Map(), runFilter:{join:"all",rules:[]}, runPage:0, pageSize:15,
+  panels:new Map(), hiddenPanels:new Set(), hiddenGpu:new Set(), summary:null,
+  project:"", runs:[], chosen:new Set(), data:new Map(), pins:new Set(), zoom:new Map(),
+  tab:"workspace", focus:"", auto:true, generation:0, colors:new Map(), folded:new Set(),
+  panelOrder:[], panelGroups:new Map(), groupOrder:[], panelWidths:new Map()
+};
+const visibleRun = r => state.chosen.has(r.id) && matchesRules(r,state.runFilter);
+const selected = () => state.runs.filter(r => state.focus ? state.focus === r.id : visibleRun(r));
+const current = () => selected()[0] || state.runs[0];
+const url = id => "/api/projects/" + state.project + "/runs" + (id ? "/" + id : "");
+const disposers = [];
+const panelDisposers = new WeakMap();
+
+function mountPanel(grid, key) {
+  const {root,dispose} = card(key);
+  grid.append(root);
+  panelDisposers.set(root,dispose);
+  disposers.push(dispose);
+}
+
+// Only the grid card and its expanded view share a zoom. Other charts keep their canvases.
+const zoomEvents = new EventTarget();
+const hoverEvents = new EventTarget();
+let hoverFrame;
+// Resolve the row after a refresh or page turn, even under a stationary cursor.
+function scheduleHighlight() {
+  if (hoverFrame) return;
+  hoverFrame = requestAnimationFrame(() => {
+    hoverFrame = 0;
+    const row = state.tab === "workspace" && document.querySelector("#runs .run.selected:hover");
+    const id = row?.dataset?.id || "";
+    if (state.hover === id) return;
+    state.hover = id;
+    hoverEvents.dispatchEvent(new Event("highlight"));
+  });
+}
+const storageKey = key => "runatlas:" + accountPrefix() + state.project + ":" + key;
+const getPref = (key, fallback) => JSON.parse(demoStorage.getItem(storageKey(key)) || "null") ?? fallback;
+const setPref = (key, val) => demoStorage.setItem(storageKey(key), JSON.stringify(val));
+
+function readRoute() {
+  const [,project,section,id,tab] = location.hash.split("/");
+  if (!project || (project === "projects" && !section)) return {project:"", tab:"projects", id:""};
+  if (section === "overview") return {project, tab:"project", id:""};
+  if (section === "runs" && id && ["charts","gpu","overview","logs","files"].includes(tab)) {
+    return {project, tab, id};
+  }
+  return {project, tab:section === "table" ? "table" : "workspace", id:""};
+}
+let route = readRoute();
+// Keep the entry point in browser history so reloads and run tab switches
+// preserve the destination without adding private UI state to shared URLs.
+function runEntry() {
+  if (state.focus) {
+    const entry = history.state?.runEntry;
+    return entry ? {...entry, depth:entry.depth+1} : null;
+  }
+  const view = {tab:state.tab, y:window.scrollY, x:$("content").scrollLeft,
+    list:document.querySelector(".run-list").scrollTop, page:state.runPage,
+    query:$("find-run").value, metric:$("find-metric").value, zoom:[...state.zoom]};
+  history.replaceState({view}, "");
+  return {tab:state.tab, depth:1};
+}
+function restoreScroll(view) {
+  if (!view) return;
+  $("content").scrollLeft = view.x;
+  document.querySelector(".run-list").scrollTop = view.list;
+  window.scrollTo(0,view.y);
+}
+function writeRoute(entry) {
+  const suffix = state.focus ? "runs/" + state.focus + "/" + state.tab :
+    state.tab === "project" ? "overview" : state.tab;
+  const hash = "#/" + state.project + "/" + suffix;
+  if (hash !== location.hash) history.pushState(entry ? {runEntry:entry} : null, "", hash);
+}
+function openRecentRun(event) {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  history.pushState({runEntry:runEntry()}, "", event.currentTarget.href);
+  window.scrollTo(0,0);
+  restoreRoute();
+}
+function restoreRoute() {
+  $("hidden-panels").close();
+  $("project-editor").close();
+  document.body.classList.remove("open");
+  $("trash-dialog").close();
+  state.batch = null;
+  $("filter-editor").close();
+  $("calc-editor").close();
+  $("storage-dialog").close();
+  $("run-editor").close();
+  $("export-dialog").close();
+  $("run-menu").hidePopover();
+  $("panel-editor").close();
+  route = readRoute();
+  refresh(true);
+}
+window.onpopstate = restoreRoute;
+
+function message(text) {
+  $("alert").textContent = text;
+  $("alert").hidden = !text;
+}
+async function apiResponse(path, data, method = "PATCH", signal) {
+  if (globalThis.runatlasDemo) return runatlasDemo.request(path, data, data ? method : "GET", signal);
+  const headers = accountHeaders();
+  const options = {headers, signal};
+  if (data) {
+    headers["Content-Type"] = "application/json";
+    options.method = method;
+    options.body = JSON.stringify(data);
+  }
+  const response = await fetch(path, options);
+  if (response.status === 401) {
+    authenticationExpired();
+    throw new Error(tr("auth"));
+  }
+  if (!response.ok) throw new Error((await response.json()).error);
+  return response;
+}
+async function api(path, data, binary = false) {
+  const response = await apiResponse(path, data);
+  return binary ? response.blob() : response.json();
+}
+function changeProject(project) {
+  $("hidden-panels").close();
+  $("trash-dialog").close();
+  state.batch = null;
+  state.trashCount = 0;
+  $("storage-dialog").close();
+  state.project = project;
+  state.runs = [];
+  state.chosen.clear();
+  state.data.clear();
+  state.summary = null;
+  gpuHistory = null;
+  state.colors.clear();
+  state.pins = new Set(getPref("pins", []));
+  state.hiddenPanels = new Set(getPref("hiddenPanels", []));
+  state.hiddenGpu = new Set(getPref("hiddenGpu", []));
+  state.panels = loadPanels(getPref("panels", []));
+  state.zoom.clear();
+  state.focus = "";
+  state.tab = project ? "workspace" : "projects";
+  state.folded = new Set(getPref("folded", []));
+  state.colors = new Map(getPref("colors", []));
+  $("columns").value = getPref("cols", "0");
+  $("filter-editor").close();
+  $("calc-editor").close();
+  resetRunList();
+  state.calculations = new Map(getPref("calculations",[]));
+  state.derived.clear();
+  state.panelOrder = getPref("panelOrder", []);
+  state.groupOrder = getPref("groupOrder", []);
+  state.panelWidths = new Map(getPref("panelWidths", []));
+  state.panelGroups = new Map(getPref("panelGroups", []));
+  $("panel-editor").close();
+  $("find-run").value = $("find-metric").value = "";
+  showRuns();
+}
+let syncing = false;
+async function refresh(force = false, pinChange = null) {
+  if (syncing && !force) return;
+  syncing = true;
+  const generation = ++state.generation;
+  let activity, failed = false;
+  try {
+    const view = route && route.tab === history.state?.view?.tab ? history.state.view : null;
+    const requested = route?.project ?? state.project;
+    const snapshot = await apiResponse("/api/projects" + (requested ? "" : "?recent=1"));
+    let projects = await snapshot.json();
+    if (generation !== state.generation) return;
+    const id = projects.find(p => p.id === requested)?.id || "";
+    if (requested && !id) projects = await api("/api/projects?recent=1");
+    const runs = id ? await api("/api/projects/" + id + "/runs") : [];
+    if (generation !== state.generation) return;
+    activity = snapshot.headers.get("X-RunAtlas-Activity");
+    const projectsChanged = JSON.stringify(state.projects) !== JSON.stringify(projects);
+    state.projects = projects;
+    const changed = state.project !== id;
+    if (changed) {
+      changeProject(id);
+      while (disposers.length) disposers.pop()();
+      $("content").replaceChildren();
+    }
+    if (!id) {
+      if (!requested) route = null;
+      state.tab = "projects";
+      if (force || changed || projectsChanged) render();
+      else refreshProjectTimes();
+      restoreScroll(view);
+      message(requested ? tr("projectNotFound") : "");
+      return;
+    }
+    if (force || changed || projectsChanged) {
+      $("projects").replaceChildren(...projects.map(p => new Option(
+        p.name === p.id || globalThis.runatlasDemo ? p.name : p.name + " · " + p.id, p.id)));
+      $("projects").value = id;
+    }
+    const trashCount = projects.find(p => p.id === id)?.trash_count ?? 0;
+    const dirty = trashCount !== state.trashCount || JSON.stringify(runs) !== JSON.stringify(state.runs);
+    state.trashCount = trashCount;
+    if (dirty) {
+      const live = new Set(runs.map(r => r.id));
+      for (const key of state.data.keys()) if (!live.has(key)) state.data.delete(key);
+      if (state.batch) for (const key of state.batch) if (!live.has(key)) state.batch.delete(key);
+      if (!live.size) state.batch = null;
+    }
+    if (!state.runs.length && runs.length) {
+      const previous = getPref("chosen", runs.slice(0, 5).map(r => r.id));
+      state.chosen = new Set(previous.filter(key => runs.some(r => r.id === key)));
+      if (!state.chosen.size && previous.length) state.chosen.add(runs[0].id);
+    }
+    state.runs = runs;
+    if (route && id) {
+      if (id === route.project) {
+        state.tab = route.tab;
+        state.focus = route.id;
+        state.zoom.clear();
+        if (view) {
+          state.runPage = view.page;
+          $("find-run").value = view.query;
+          $("find-metric").value = view.metric;
+          state.zoom = new Map(view.zoom);
+        }
+      }
+      route = null;
+    }
+    for (const r of runs) if (!state.colors.has(r.id)) state.colors.set(r.id, palette[state.colors.size % palette.length]);
+    if (state.focus && !runs.some(r => r.id === state.focus)) {
+      state.focus = "";
+      state.tab = "workspace";
+    }
+    const charts = ["workspace","charts"].includes(state.tab);
+    const excluded = charts ? excludedMetrics() : new Set();
+    const missing = charts ? selected().filter(r => needsMetrics(r,excluded)) : [];
+    const fresh = await loadMetrics(missing,generation,excluded);
+    // Overview needs only the latest values, including metrics hidden in Charts.
+    const overview = state.tab === "overview" && current();
+    const summary = overview && (state.summary?.id !== overview.id || state.summary.revision !== overview.revision)
+      ? {id:overview.id, revision:overview.revision, values:await api(url(overview.id) + "/summary.json")} : null;
+    if (generation !== state.generation) return;
+    const gpuUpdated = state.tab === "gpu" && state.focus && await fetchGpuSamples(generation);
+    // A refresh may have started just before the user clicked the theme button.
+    if (!force && document.documentElement.classList.contains("revealing")) {
+      await new Promise(resolve => window.addEventListener("themeend",resolve,{once:true}));
+    }
+    if (generation !== state.generation || (!force && document.body.classList.contains("sorting"))) return;
+    for (const run of fresh) state.data.set(run.id, run);
+    if (summary) state.summary = summary;
+    const redraw = changed || dirty || force || fresh.length || summary || gpuUpdated || (projectsChanged && state.tab === "project");
+    const animatePin = pinChange?.project === id ? prepareRunPin(pinChange) : null;
+    if (redraw) showRuns();
+    const resource = $("content").firstElementChild;
+    if (resource?.reload && resource.classList.contains(state.tab) && resource.dataset.path === url(state.focus)) {
+      if (redraw) syncHeader();
+      // Console and file changes do not necessarily change the metrics revision.
+      await resource.reload(force);
+      if (generation !== state.generation) return;
+    } else if (redraw && state.tab === "gpu" && !force && !gpuUpdated && gpuHistory?.cards.size) {
+      // Updates to training steps do not invalidate the GPU charts.
+      syncHeader();
+    } else if (redraw) {
+      render();
+    } else if (state.tab === "project") refreshProjectTimes();
+    animatePin?.();
+    restoreScroll(view);
+    $("sync").dataset.time = new Date().toTimeString().slice(0,8);
+    $("sync").textContent = tr("synced", {time:$("sync").dataset.time});
+    message("");
+  } catch (e) {
+    failed = true;
+    if (generation === state.generation && !$("login").open) {
+      if ($("content").querySelector(".metric-loading[data-loading]")) empty(tr("syncFailed"),e.message);
+      message(tr("syncFailed") + " · " + e.message);
+    }
+  } finally {
+    if (generation === state.generation) {
+      syncing = false;
+      scheduleRefresh(activity, failed);
+    }
+  }
+}
+function matchesRun(r, query) {
+  return [r.name, r.id, r.notes, ...r.tags].join(" ").toLowerCase().includes(query);
+}
+function matchingRuns() {
+  const q = $("find-run").value.trim().toLowerCase();
+  const list = state.runs.filter(r => matchesRules(r,state.runFilter) && matchesRun(r,q));
+  if ($("sort").value === "step") list.sort((a,b) => b.last_step - a.last_step);
+  if ($("sort").value === "name") list.sort((a,b) => a.name.localeCompare(b.name));
+  return list.sort((a,b) => (b.pinned_at ?? 0) - (a.pinned_at ?? 0));
+}
+function changeSelection() {
+  setPref("chosen", [...state.chosen]);
+  state.zoom.clear();
+  showRuns();
+  refresh(true);
+}
+function status(r) {
+  const badge = el("span", "status " + r.status, tr(r.status));
+  badge.prepend(icon(r.status));
+  return badge;
+}
+function showRuns() {
+  const matches = matchingRuns();
+  const page = runPage(matches,state.runPage,state.pageSize);
+  state.runPage = page.page;
+  const list = page.items;
+  syncBatch(list,matches);
+  for (const id of ["run-pager","table-pager"]) showPager($(id),page);
+  const n = state.runFilter.rules.length;
+  const filters = $("filter-runs");
+  filters.classList.toggle("applied",n > 0);
+  filters.querySelector("b").textContent = n;
+  filters.querySelector("b").hidden = !n;
+  const pins = runPinCount();
+  state.pinLimitReached = pins >= maxRunPins;
+  $("pin-count").hidden = !pins;
+  $("pin-count").querySelector("span").textContent = pins + "/" + maxRunPins;
+  $("count").textContent = state.runs.length;
+  $("chosen").textContent = tr("shown", {n:state.runs.filter(visibleRun).length});
+  $("all").disabled = !list.length;
+  const all = list.length && list.every(r => state.chosen.has(r.id));
+  $("all").replaceChildren(icon(all ? "eye" : "hidden"));
+  $("all").onclick = () => {
+    for (const run of list) {
+      if (all) state.chosen.delete(run.id);
+      else state.chosen.add(run.id);
+    }
+    changeSelection();
+  };
+  $("runs").replaceChildren(...list.map(r => {
+    const checked = state.chosen.has(r.id);
+    const row = el("div", "run" + (checked ? " selected" : ""));
+    row.onpointerenter = e => {if (e.pointerType !== "touch") scheduleHighlight();};
+    row.onpointerleave = scheduleHighlight;
+    const show = button(checked ? tr("hideLine") : tr("showLine"), "icon", () => {
+      if (checked) state.chosen.delete(r.id);
+      else state.chosen.add(r.id);
+      changeSelection();
+    }, checked ? "eye" : "hidden");
+    show.setAttribute("aria-pressed", checked);
+    const color = el("button", "swatch");
+    color.title = tr("runColor");
+    color.setAttribute("aria-label", color.title + " · " + r.name);
+    color.setAttribute("aria-haspopup", "dialog");
+    setCurveColor(color, state.colors.get(r.id));
+    color.onclick = () => editRunColor(color, r.id);
+    row.append(state.batch ? batchCheckbox(r,list,matches) : show, color);
+    appendRunLabel(row, row, r);
+    if (state.batch) {
+      const check = row.querySelector(".batch-check");
+      row.querySelector(".run-name").onclick = () => check.click();
+      row.onclick = e => {
+        if (!e.target.closest("input,button")) check.click();
+      };
+    }
+    const cell = el("div", "run-state");
+    cell.append(status(r));
+    row.append(cell);
+    return row;
+  }));
+  if (!list.length && state.runs.length) $("runs").append(el("p","no-runs",tr("noMatchingRuns")));
+  scheduleHighlight();
+}
+function category(key) {
+  if (/(^|[\/_])(val|eval|test|validation)([\/_]|$)/i.test(key)) return 1;
+  if (/(^|[\/_])(lr|seconds|time|throughput|epoch|gpu|memory|system)([\/_]|$)/i.test(key)) return 2;
+  return 0;
+}
+function priority(key) {
+  const top = ["actor/loss", "sft/loss", "critic_train/q_loss", "critic_train/value_loss",
+               "train/actor_loss", "train/sft_loss", "train/q_loss", "train/value_loss"];
+  if (state.pins.has(key)) return -1;
+  if (top.includes(key)) return top.indexOf(key);
+  return 10 + category(key);
+}
+function seriesFor(key, panel, previous) {
+  const series = [];
+  const runs = panelRuns();
+  const sparse = runs.some(r => {
+    const n = panelPoints(r.id,key)?.length;
+    return n > 0 && n < 20;
+  });
+  for (const run of runs) {
+    const points = panelPoints(run.id,key);
+    if (!Array.isArray(points) || !points.length) continue;
+    const opts = effectiveSmoothing(panel, run.id, sparse);
+    const relative = state.tab !== "gpu" && $("axis").value === "relative";
+    const old = previous?.[series.length];
+    const reuse = old?.points === points && old.relative === relative && old.mode === opts.mode && old.strength === opts.strength;
+    series.push({id:run.id, name:run.name, color:panel?.colors.get(run.id) ?? lineColor(run.id),
+      startedAt:run.metadata?.started_at, created:run.created,
+      mode:opts.mode, original:opts.original, label:smoothingLabel(opts),
+      points, relative, strength:opts.strength, data:reuse ? old.data : smooth(points, opts.mode, opts.strength, relative)});
+  }
+  return series;
+}
+function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
+  const gpu = state.tab === "gpu";
+  const initialZoom = axisPreview ? null : state.zoom.get(key);
+  let activeZoom = initialZoom;
+  const panel = preview || state.panels.get(key);
+  let series = seriesFor(key, panel);
+  const root = el("section", "card");
+  root.dataset.metric = key;
+  const head = el("div", "row card-head");
+  const left = el("div","row card-actions"), right = el("div","row card-actions");
+  const calc = state.calculations.get(key);
+  head.append(left,el("h3", "", panelName(key)),right);
+  if (!preview) right.append(button(tr("removePanel"),"icon hide-panel",()=>hidePanel(key,root),"trash"));
+  if (calc && !preview) {
+    root.classList.add("computed");
+    const fx = button(tr("editFormula"),"icon formula-button",()=>editCalculation(key));
+    fx.textContent = "ƒx";
+    fx.title = tr("editFormula") + " · " + calc.expression;
+    fx.setAttribute("aria-haspopup","dialog");
+    right.append(fx);
+  }
+  const zoom = range => {
+    if (axisPreview) return update({detail:range});
+    if (range) state.zoom.set(key, range);
+    else state.zoom.delete(key);
+    zoomEvents.dispatchEvent(new CustomEvent(key, {detail:range}));
+  };
+  const reset = button(tr("resetZoom"), "icon reset-zoom", () => zoom(null), "reset");
+  right.append(reset);
+  if (!preview) {
+    const expand = button(tr("expandEdit"), "icon edit-panel", () => editPanel(key), "expand");
+    expand.classList.toggle("custom", Boolean(panel));
+    expand.setAttribute("aria-haspopup","dialog");
+    right.append(expand);
+  }
+  if (!gpu && !preview) {
+    left.append(button(tr("dragPanel"),"icon panel-grip",null,"grip"));
+    const pinned = state.pins.has(key);
+    const pin = button(pinned ? tr("unpin") : tr("pin"), "icon", () => {
+      if (pinned) state.pins.delete(key);
+      else state.pins.add(key);
+      setPref("pins", [...state.pins]);
+      render();
+    }, "pin");
+    pin.classList.toggle("pinned", pinned);
+    left.append(pin);
+  }
+  const stats = el("div", "metric-values");
+  function updateStat(value,line) {
+    const end = line.data.at(-1);
+    value.title = line.name + " · " + tr(gpu ? "gpuElapsed" : "step") + " " + end.step + "\n" + tr("original") + " " + end.value + "\n" + line.label +
+      " · " + end.avg + "\n" + tr("editLine");
+    setCurveColor(value, line.color);
+    value.lastChild.nodeValue = numberText(end.avg);
+  }
+  for (const line of series) {
+    const value = el("button", "stat");
+    value.type = "button";
+    value.onclick = () => preview ? chooseRun(line.id) : editPanel(key, line.id);
+    value.setAttribute("aria-label", line.name + " · " + tr("editLine"));
+    const label = !preview && series.length > 1 && line.name.length > 14 ? "…" + line.name.slice(-11) : line.name;
+    value.append(el("i"), el("span", "legend-name", label), document.createTextNode(""));
+    updateStat(value,line);
+    stats.append(value);
+  }
+  const plot = el("div","plot");
+  const base = el("canvas"), cursor = el("canvas","cursor"), tip = el("div","tip");
+  const instructions = tr("zoomHelp");
+  base.setAttribute("aria-label",panelName(key) + " · " + instructions);
+  if (calc && !series.length) plot.append(el("p","calc-missing",tr("noOverlap")));
+  plot.classList.add("zoomable");
+  const badge = el("div","zoom-range");
+  badge.append(icon("zoom"),el("span"));
+  tip.hidden = true;
+  plot.append(base, cursor, badge, tip);
+  const xLabel = el("span","axis-label", tr(gpu ? "gpuElapsed" : $("axis").value));
+  const footer = el("div","row card-footer");
+  const smoothing = el("span","smoothing-label");
+  function updateLabel() {
+    const labels = new Set(series.map(line => line.label));
+    smoothing.textContent = labels.size > 1 ? tr("mixed") : series[0]?.label || "";
+    smoothing.classList.toggle("custom",Boolean(panel?.base || panel?.runs.size));
+    smoothing.title = panel?.base || panel?.runs.size ? tr("custom") : tr("inherited");
+  }
+  updateLabel();
+  const hint = el("span","zoom-hint",tr("zoom"));
+  hint.prepend(icon("zoom"));
+  hint.title = instructions;
+  const scope = el("select","zoom-scope");
+  scope.setAttribute("aria-label",tr("zoomScope"));
+  scope.add(new Option(tr("allLines"),""));
+  for (const line of series) {
+    const duplicate = series.some(other => other !== line && other.name === line.name);
+    scope.add(new Option(duplicate ? line.name + " · " + line.id : line.name, line.id));
+  }
+  scope.onchange = () => zoom({...activeZoom, runId:scope.value || null});
+  const resetHint = el("span","zoom-reset-hint",tr("zoomResetHint"));
+  resetHint.prepend(icon("reset"));
+  footer.append(smoothing,el("div","spacer"),hint,scope,el("div","spacer"),xLabel,resetHint);
+  root.append(head, stats, plot, footer);
+  if (!preview) setupResize(root, key);
+  const chart = drawChart(plot, series, initialZoom, zoom, panel?.axes, Boolean(preview));
+  right.append(chartExportButton(chart, panelName(key), !series.length, xLabel.textContent));
+  function highlight() {
+    chart.highlight(state.hover);
+    for (const [i,line] of series.entries()) {
+      const item = stats.children[i];
+      item.classList.toggle("highlighted",line.id === state.hover);
+      item.classList.toggle("dimmed",!!state.hover && line.id !== state.hover);
+    }
+  }
+  if (!preview) {
+    if (gpu) {
+      for (const [i,line] of series.entries()) {
+        stats.children[i].onpointerenter = () => chart.highlight(line.id);
+        stats.children[i].onpointerleave = () => chart.highlight("");
+      }
+    } else {
+      hoverEvents.addEventListener("highlight",highlight);
+      if (state.hover) highlight();
+    }
+  }
+  function controls(range) {
+    activeZoom = range;
+    root.classList.toggle("zoomed", Boolean(range));
+    reset.hidden = !range;
+    hint.hidden = Boolean(range);
+    scope.hidden = !range || series.length < 2;
+    scope.value = range?.runId || "";
+    scope.title = scope.selectedOptions[0]?.textContent || "";
+    for (const [i,line] of series.entries()) {
+      stats.children[i].classList.toggle("muted", Boolean(range?.runId && line.id !== range.runId));
+    }
+  }
+  controls(initialZoom);
+  function update({detail}) {
+    controls(detail);
+    chart.setZoom(detail);
+  }
+  zoomEvents.addEventListener(key, update);
+  function redrawPreview(editingAxes) {
+    const next = seriesFor(key, panel, series);
+    if (next.length !== series.length || next.some((line,i) => line.id !== series[i].id)) return false;
+    if (editingAxes && (!axisPreview || panel.axes !== previousAxes)) controls(null);
+    axisPreview = editingAxes;
+    previousAxes = panel.axes;
+    series = next;
+    series.forEach((line,i) => updateStat(stats.children[i],line));
+    updateLabel();
+    chart.replaceSeries(series, panel.axes, activeZoom);
+    return true;
+  }
+  let previousAxes = panel?.axes;
+  return {root,redrawPreview,dispose() {
+    hoverEvents.removeEventListener("highlight",highlight);
+    zoomEvents.removeEventListener(key, update);
+    chart.dispose();
+  }};
+}
+const drafts = new Map();
+function detail(r) {
+  const root = el("section", "detail");
+  const row = el("div", "row summary"), name = el("div", "row");
+  setCurveColor(name, state.colors.get(r.id));
+  name.append(el("i","run-color"), el("h2","",r.name), status(r));
+  name.append(runPinButton(r));
+  row.append(name, button(tr("export"), "link", async () => {
+    try {
+      await saveMetrics(url(r.id) + "/metrics.csv", state.project + "-" + r.id + ".csv");
+    } catch (e) { if (e.name !== "AbortError") message(e.message); }
+  }, "download"));
+  root.append(row, overviewFields(r));
+  if (r.metadata.source_note) root.append(el("p","source-note",r.metadata.source_note));
+  const notes = el("textarea");
+  notes.placeholder = tr("notes");
+  const path = url(r.id);
+  notes.value = drafts.get(path) ?? r.notes;
+  notes.oninput = () => drafts.set(path, notes.value);
+  root.append(el("h3","note-heading",tr("noteTitle")),notes, button(tr("saveNotes"), "link", async () => {
+    try {
+      await api(path, {notes:notes.value});
+      drafts.delete(path);
+      await refresh(true);
+    } catch (e) { message(e.message); }
+  }));
+  const config = el("section","detail");
+  config.append(el("h2","",tr("configTitle")),el("pre","",JSON.stringify(r.config,null,2)));
+  const overview = document.createDocumentFragment();
+  overview.append(root,config);
+  return overview;
+}
+function empty(title, desc, guide = false) {
+  const panel = el("div", "empty");
+  const mark = new Image();
+  mark.src = "./mark.svg";
+  panel.append(mark, el("h2","",title), el("p","",desc));
+  if (guide) panel.append(el("pre", "", projectSnippet(state.project)),
+    button(tr("guide"),"primary",() => openGuide()));
+  $("content").replaceChildren(panel);
+  return panel;
+}
+
+function metricProgress(loading, key = loading ? "loadingMetrics" : "waiting", hint = "checkLogs") {
+  const title = tr(key);
+  const panel = empty(title, loading ? "" : tr(hint));
+  if (loading) panel.dataset.loading = key;
+  panel.classList.add("metric-loading");
+  const signal = el("div","metric-signal");
+  signal.setAttribute("aria-hidden","true");
+  for (let i = 0; i < 5; i++) signal.append(el("i"));
+  panel.querySelector("img").replaceWith(signal);
+  const track = el("div","metric-track"), fill = el("span");
+  track.setAttribute("role","progressbar");
+  track.setAttribute("aria-label",title);
+  track.append(fill);
+  panel.querySelector("h2").after(track);
+  if (loading) panel.querySelector("p").remove();
+  panel.report = fraction => {
+    const percent = Math.floor(100 * fraction);
+    track.setAttribute("aria-valuenow",percent);
+    fill.style.transform = "scaleX(" + fraction + ")";
+    panel.querySelector("h2").textContent = title + " · " + percent + "%";
+  };
+  return panel.report;
+}
+
+async function loadMetrics(missing,generation,excluded) {
+  if (!missing.length) return [];
+  const filter = excluded.size ? {exclude:[...excluded]} : undefined;
+  const paths = missing.map(r => url(r.id) + (filter ? "/series" : ""));
+  // Keep charts on screen during live updates. Only show progress for uncached views.
+  if (selected().some(r => state.data.has(r.id))) {
+    return Promise.all(paths.map(async path => (await apiResponse(path, filter, "POST")).json()));
+  }
+  return loadWithProgress(paths,generation,"loadingMetrics",filter);
+}
+
+async function loadWithProgress(paths,generation,key,filter) {
+  const progress = paths.map(() => 0);
+  let report,frame;
+  function draw() {
+    frame = 0;
+    if (generation !== state.generation) return;
+    if (!report) {
+      syncHeader();
+      const panel = $("content").firstElementChild;
+      report = panel?.dataset.loading === key ? panel.report : metricProgress(true,key);
+    }
+    // Before the first bytes arrive the server may still be assembling the response.
+    const fraction = progress.reduce((a,b) => a + b,0) / paths.length;
+    if (fraction > 0) report(fraction);
+  }
+  const delay = setTimeout(draw,150);
+  try {
+    return await Promise.all(paths.map(async (path,i) => {
+      const response = await apiResponse(path,filter,"POST");
+      const length = Number(response.headers.get("Content-Length"));
+      let received = 0;
+      let data = response;
+      if (length && !response.headers.has("Content-Encoding") && response.body && window.TransformStream) {
+        const stream = response.body.pipeThrough(new TransformStream({transform(chunk,controller) {
+          received += chunk.byteLength;
+          progress[i] = Math.min(.99, received / length);
+          if (report && !frame) frame = requestAnimationFrame(draw);
+          controller.enqueue(chunk);
+        }}));
+        data = new Response(stream);
+      }
+      const result = await data.json();
+      progress[i] = 1;
+      if (report && !frame) frame = requestAnimationFrame(draw);
+      return result;
+    }));
+  } finally {
+    clearTimeout(delay);
+    cancelAnimationFrame(frame);
+    report = null;
+  }
+}
+function navigate(tab, id = "") {
+  const entry = id ? runEntry() : null;
+  if (id) state.batch = null;
+  state.tab = tab;
+  state.focus = id;
+  writeRoute(entry);
+  state.zoom.clear();
+  $("find-metric").value = "";
+  document.body.classList.remove("open");
+  scheduleHighlight();
+  window.scrollTo(0,0);
+  render();
+  refresh(true);
+}
+function openRun(id, tab = "charts") {
+  if (id) navigate(tab, id);
+}
+function syncRunPath(project) {
+  const tab = $("view-title").textContent;
+  const name = current().name;
+  const full = [project.name,tr("runs"),name,tab].join(" / ");
+  const wide = $("run-path"), compact = $("compact-path");
+  for (const path of [wide,compact]) {
+    path.title = full;
+    path.querySelector("b").textContent = name;
+  }
+  wide.querySelector("a").href = "#/" + project.id + "/table";
+  wide.querySelector("strong").textContent = tab;
+  compact.querySelector("a").textContent = project.name;
+  compact.querySelector("a").href = "#/" + project.id + "/overview";
+  const key = {table:"backRuns", project:"backProject", projects:"backProjects"}[history.state?.runEntry?.tab];
+  $("back").querySelector("span").textContent = tr(key || "back");
+  document.title = tab + " · " + name + " · " + project.name + " · RunAtlas";
+}
+function syncHeader() {
+  const focused = Boolean(state.focus);
+  const home = state.tab === "projects";
+  const overview = state.tab === "project";
+  $("project-hub").hidden = !home;
+  document.querySelector(".layout").hidden = home;
+  document.body.classList.toggle("project-home", home);
+  document.body.classList.toggle("project-view", overview);
+  document.body.classList.toggle("workspace-view", state.tab === "workspace");
+  const project = state.projects.find(p => p.id === state.project);
+  document.title = (project?.name || tr("projects")) + " · " + (globalThis.runatlasDemo?.title || "RunAtlas");
+  if ($("guide").open && $("guide").dataset.project !== state.project) $("guide").close();
+  document.body.classList.toggle("focused", focused);
+  document.body.classList.toggle("table-view", state.tab === "table");
+  $("run-path").hidden = $("compact-path").hidden = !focused;
+  if (home) return;
+  syncHiddenButton();
+  $("run-view").hidden = !focused;
+  $("table-pager").hidden = state.tab !== "table" || !state.runs.length;
+  $("open-run").hidden = focused || !state.runs.length;
+  $("open-export").hidden = !state.runs.length;
+  $("open-storage").hidden = !state.runs.length;
+  $("view-title").textContent = state.tab === "table" ? tr("runs") : tr("myWorkspace");
+  if (overview) $("project-overview").setAttribute("aria-current","page");
+  else $("project-overview").removeAttribute("aria-current");
+  for (const item of $("rail").children) {
+    const tab = focused ? item.dataset.runTab : item.dataset.projectTab;
+    item.hidden = !tab;
+    const active = tab === state.tab;
+    item.classList.toggle("active",active);
+    if (active) {
+      item.setAttribute("aria-current","page");
+      if (focused) $("view-title").textContent = item.textContent;
+    } else item.removeAttribute("aria-current");
+  }
+  if (focused) {
+    syncRunPath(project);
+    $("active-run").replaceChildren(...state.runs.map(r => new Option(r.name, r.id)));
+    $("active-run").value = state.focus;
+    setCurveColor($("active-color"), state.colors.get(state.focus));
+    $("active-status").replaceChildren(status(current()));
+  }
+  $("add-panel").disabled = ![...rawKeys(),...state.calculations.keys()].some(key => !state.hiddenPanels.has(key));
+  $("tools").hidden = !state.runs.length || !["charts","workspace"].includes(state.tab);
+}
+function renderTable() {
+  const table = el("table","run-table");
+  const header = table.createTHead().insertRow();
+  for (const key of ["name","state","author","startTime","runtime","tracked","step","gpuCount","gpuType","tags","logs","files","created"]) {
+    header.append(el("th","",tr(key)));
+  }
+  for (const r of runPage(matchingRuns(),state.runPage,state.pageSize).items) {
+    const row = table.insertRow();
+    const cell = row.insertCell();
+    const label = el("div", "row table-label");
+    cell.append(label);
+    appendRunLabel(row, label, r);
+    row.insertCell().append(status(r));
+    const {runtime,tracked} = timingLabels(r);
+    row.insertCell().textContent = r.metadata.author ?? "—";
+    row.insertCell().textContent = dateLabel(r.metadata.started_at) ?? "—";
+    row.insertCell().append(runtime);
+    row.insertCell().append(tracked);
+    row.insertCell().textContent = r.last_step < 0 ? "—" : r.last_step;
+    row.insertCell().textContent = r.metadata.gpu_count ?? "—";
+    row.insertCell().textContent = r.metadata.gpu_type ?? "—";
+    row.insertCell().textContent = r.tags.join(", ");
+    row.insertCell().append(button(tr("logs"),"icon", () => openRun(r.id, "logs"), "terminal"));
+    row.insertCell().append(button(tr("files"),"icon", () => openRun(r.id, "files"), "folder"));
+    row.insertCell().textContent = dateLabel(r.created);
+  }
+  $("content").append(table);
+}
+function render() {
+  while (disposers.length) disposers.pop()();
+  if (["workspace","charts"].includes(state.tab)) pruneMetrics();
+  const content = $("content");
+  // Keep the old chart grid in place until its replacement is ready. A layout
+  // pass on an empty workspace would clamp the document scroll position to 0.
+  if (!["workspace","charts","gpu"].includes(state.tab)) content.replaceChildren();
+  syncHeader();
+  if (state.tab === "projects") return renderProjectHub();
+  if (state.tab === "project") return renderProjectOverview(content);
+  if (!state.runs.length) return empty(tr("firstRun"), tr("firstHelp"), true);
+  if (state.tab === "table") return renderTable();
+  if (!selected().length) return empty(tr("chooseRuns"), tr("chooseHelp"));
+  if (state.tab === "gpu") return renderGpu(content);
+  if (state.tab === "logs") return showLogs(content, url(state.focus));
+  if (state.tab === "files") return showFiles(content, url(state.focus));
+  if (state.tab === "overview") {
+    content.append(detail(current()));
+    const values = state.summary?.id === state.focus && state.summary.values;
+    if (values && Object.keys(values).length) {
+      const section = el("section","detail");
+      section.append(el("h2","",tr("summary")),el("pre","",JSON.stringify(values,null,2)));
+      content.append(section);
+    }
+    return;
+  }
+  rebuildCalculations();
+  const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
+  const keys = [...state.calculations.keys(), ...metrics];
+  const filt = $("find-metric").value.trim().toLowerCase();
+  const groups = panelSections(keys, filt, state.panelOrder, state.panelGroups, state.pins, panelName, state.groupOrder, state.hiddenPanels);
+  updateLayoutReset();
+  if (!groups.size) {
+    if (keys.length && keys.every(key => state.hiddenPanels.has(key))) return hiddenEmpty();
+    if (keys.length) return empty(tr("noMetrics"),tr("tryAgain"));
+    if (selected().some(r => r.status === "running")) return metricProgress(false);
+    return empty(tr("noRecordedMetrics"),tr("checkLogs"));
+  }
+  bindPanelSorting(keys);
+  const update = () => { setPref("folded", [...state.folded]); render(); };
+  $("collapse-all").onclick = () => {
+    const active = [...content.querySelectorAll(".panel-group")].map(section => section.dataset.group);
+    state.folded = active.some(k => !state.folded.has(k)) ? new Set(active) : new Set();
+    update();
+  };
+  const panels = document.createDocumentFragment();
+  for (const [group, names] of groups) {
+    const folded = state.folded.has(group);
+    const section = el("section","panel-group");
+    section.dataset.group = group;
+    section.dataset.first = names[0];
+    const title = group === "Pinned" ? tr("pinned") : group === "Charts" ? tr("charts") : group === "Calculated" ? tr("calculated") : group;
+    const toggle = button(title, "section-toggle", () => {
+      if (folded) state.folded.delete(group);
+      else state.folded.add(group);
+      update();
+    }, "down");
+    toggle.setAttribute("aria-expanded", !folded);
+    toggle.append(el("span","count",names.length));
+    const heading = el("div","row section-head");
+    if (group !== "Pinned") {
+      heading.append(button(tr("dragGroup"), "icon group-grip", null, "grip"));
+    }
+    heading.append(toggle);
+    section.append(heading);
+    panels.append(section);
+    if (folded) continue;
+    const grid = el("div","grid");
+    section.append(grid);
+    for (const key of names) mountPanel(grid,key);
+    setGridColumns(grid);
+  }
+  content.replaceChildren(panels);
+}
+updateLanguage(locale);
+// Leave room for the toolbar when focusing a control or revealing a new panel.
+new ResizeObserver(([entry]) => {
+  $("content").style.setProperty("--toolbar-height", entry.contentRect.height + "px");
+}).observe($("workspace-toolbar"));
+bindThemeButton($("theme"));
+bindMotionControls();
+bindColorControls();
+bindRefreshControls();
+bindRunMenu();
+bindTrash();
+bindLanguageMenu(language => {
+  updateLanguage(language);
+  renderIdentity();
+  renderInterval();
+  demoStorage.setItem("runatlas:language", locale);
+  if ($("sync").dataset.time) $("sync").textContent = tr("synced", {time:$("sync").dataset.time});
+  showRuns();
+  // Keep the active log page, file transfers, and directory selection alive.
+  const resource = $("content").firstElementChild;
+  if (resource?.matches(".logs,.files")) {
+    syncHeader();
+    resource.dispatchEvent(new Event("languagechange"));
+  } else render();
+});
+for (const node of document.querySelectorAll("[data-icon]")) node.prepend(icon(node.dataset.icon));
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialog.querySelector(".icon")?.addEventListener("click", () => dialog.close());
+}
+$("get-started").onclick = $("help").onclick = () => openGuide();
+$("open-hidden").onclick = openHiddenPanels;
+$("hidden-search").oninput = listHiddenPanels;
+$("restore-all").onclick = () => restorePanels([...hiddenInView()]);
+bindProjectControls();
+$("projects").onchange = e => { location.hash = "#/" + e.target.value + (state.tab === "project" ? "/overview" : "/workspace"); };
+$("project-overview").onclick = () => navigate("project");
+$("menu").onclick = $("reveal").onclick = () => {
+  if (state.tab !== "workspace" && !(["project","table"].includes(state.tab) && matchMedia("(max-width: 1000px)").matches)) return navigate("workspace");
+  document.body.classList.toggle(matchMedia("(max-width: 1000px)").matches ? "open" : "compact");
+};
+$("hide").onclick = $("scrim").onclick = () => {
+  document.body.classList.remove("open");
+  if (!matchMedia("(max-width: 1000px)").matches) document.body.classList.add("compact");
+};
+$("back").onclick = () => {
+  const entry = history.state?.runEntry;
+  if (entry && entry.depth < history.length) history.go(-entry.depth);
+  else if (entry?.tab === "projects") location.hash = "#/projects";
+  else navigate(entry?.tab || "workspace");
+};
+for (const item of $("rail").children) item.onclick = () => {
+  if (item.dataset.runTab) openRun(state.focus,item.dataset.runTab);
+  else navigate(item.dataset.projectTab);
+};
+$("open-run").onclick = () => openRun(current()?.id);
+$("open-export").onclick = () => openExport();
+$("open-storage").onclick = () => openStorage(state.focus);
+$("active-run").onchange = e => openRun(e.target.value, state.tab);
+$("filter-runs").onclick = openFilters;
+$("add-panel").onclick = () => editCalculation();
+$("find-run").oninput = () => changeRunPage(0);
+$("sort").onchange = () => {setPref("sort",$("sort").value); changeRunPage(0);};
+$("columns").onchange = () => { setPref("cols", $("columns").value); render(); };
+$("find-metric").oninput = render;
+$("reset-order").onclick = resetLayout;
+$("axis").onchange = () => { state.zoom.clear(); render(); };
+if (globalThis.runatlasDemo) runatlasDemo.start();
+else startAccounts();

@@ -1,0 +1,292 @@
+"use strict";
+
+// A deliberately small arithmetic grammar. Formula text never becomes JavaScript.
+function parseFormula(text) {
+  const tokens = text.toUpperCase().replaceAll("×","*").replaceAll("÷","/").replaceAll("−","-")
+    .match(/(?:\d+\.?\d*|\.\d+)(?:E[+-]?\d+)?|\S/g) || [];
+  let i = 0;
+  const letters = new Set();
+  function invalid() { throw new Error("formulaError"); }
+  function atom() {
+    const token = tokens[i++];
+    if (token === "(") {
+      const inner = sum();
+      if (tokens[i++] !== ")") invalid();
+      return inner;
+    }
+    if (token === "-") {
+      const inner = atom();
+      return values => -inner(values);
+    }
+    if (token === "+") return atom();
+    if (/^[A-Z]$/.test(token)) {
+      letters.add(token);
+      return values => values[token];
+    }
+    const number = Number(token);
+    if (!Number.isFinite(number)) invalid();
+    return () => number;
+  }
+  function product() {
+    let result = atom();
+    while (tokens[i] === "*" || tokens[i] === "/") {
+      const op = tokens[i++], a = result, b = atom();
+      result = op === "*" ? v => a(v) * b(v) : v => {
+        const denominator = b(v);
+        return denominator === 0 ? NaN : a(v) / denominator;
+      };
+    }
+    return result;
+  }
+  function sum() {
+    let result = product();
+    while (tokens[i] === "+" || tokens[i] === "-") {
+      const op = tokens[i++], a = result, b = product();
+      result = op === "+" ? v => a(v) + b(v) : v => a(v) - b(v);
+    }
+    return result;
+  }
+  if (text.length > 256) invalid();
+  const calculate = sum();
+  if (i !== tokens.length || !letters.size) invalid();
+  return {calculate,letters:[...letters]};
+}
+
+// Input points are sorted by absolute step. Join only the referenced streams,
+// advancing each cursor once even for sparse validation metrics.
+function calculatePoints(parsed, inputs, lookup) {
+  const streams = parsed.letters.map(name => ({name, points:lookup(inputs[name]), index:0}));
+  if (streams.some(s => !s.points?.length)) return [];
+  const output = [], values = {};
+  for (const [step] of streams[0].points) {
+    let aligned = true;
+    for (const s of streams) {
+      while (s.index < s.points.length && s.points[s.index][0] < step) s.index++;
+      if (s.points[s.index]?.[0] !== step) {aligned = false; break;}
+      values[s.name] = s.points[s.index][1];
+    }
+    if (!aligned) continue;
+    const result = parsed.calculate(values);
+    if (Number.isFinite(result)) output.push([step,result]);
+  }
+  return output;
+}
+
+function rawKeys({includeOmitted = false} = {}) {
+  return [...new Set(selected().flatMap(r => {
+    const data = state.data.get(r.id);
+    const keys = Object.keys(data?.series || {});
+    return includeOmitted && data?.omitted ? keys.concat(data.omitted) : keys;
+  }))];
+}
+
+// An input may be needed through several layers of calculated panels. Saved
+// formulas contain only the letters actually used in the expression.
+function requiredInputs() {
+  const needed = new Set([...state.calculations.keys()].filter(key => !state.hiddenPanels.has(key)));
+  for (const key of needed) {
+    const formula = state.calculations.get(key);
+    if (formula) for (const source of Object.values(formula.inputs)) needed.add(source);
+  }
+  return needed;
+}
+
+function excludedMetrics() {
+  const needed = requiredInputs();
+  return new Set([...state.hiddenPanels].filter(key => !state.calculations.has(key) && !needed.has(key)));
+}
+
+function panelName(key) {
+  if (state.tab === "gpu" && key.startsWith("@gpu/")) return tr(gpuMetrics[key.slice(5)]);
+  return state.calculations.get(key)?.name ?? key;
+}
+
+function panelPoints(id,key) {
+  if (state.tab === "gpu") return gpuHistory.cards.get(id)?.series.get(key);
+  if (state.calculations.has(key)) return state.derived.get(id)?.get(key);
+  const series = state.data.get(id)?.series;
+  return series && Object.hasOwn(series,key) ? series[key] : undefined;
+}
+
+function rebuildCalculations() {
+  state.derived.clear();
+  if (!state.calculations.size) return;
+  const formulas = new Map();
+  for (const key of requiredInputs()) {
+    const item = state.calculations.get(key);
+    if (item) formulas.set(key,parseFormula(item.expression));
+  }
+  for (const run of selected()) {
+    const cache = new Map();
+    state.derived.set(run.id,cache);
+    function resolve(key) {
+      if (!formulas.has(key)) return panelPoints(run.id,key);
+      if (!cache.has(key)) {
+        cache.set(key,[]);
+        cache.set(key,calculatePoints(formulas.get(key),state.calculations.get(key).inputs,resolve));
+      }
+      return cache.get(key);
+    }
+    for (const key of formulas.keys()) resolve(key);
+  }
+}
+
+function dependents(definitions, key) {
+  const blocked = new Set([key]);
+  for (const source of blocked) {
+    for (const [id,def] of definitions) {
+      if (Object.values(def.inputs).includes(source)) blocked.add(id);
+    }
+  }
+  return blocked;
+}
+
+// Different training stages often have disjoint step ranges. Start with a
+// meaningful preview even if the first two metrics never occur together.
+function initialInputs(sources, runs, points) {
+  const first = sources.find(key => runs.some(r => points(r.id,key)?.length));
+  if (!first) return {A:sources[0]};
+  const steps = runs.map(r => new Set(points(r.id,first)?.map(([step]) => step)));
+  const second = sources.find(key => key !== first && runs.some((r,i) =>
+    steps[i].size && points(r.id,key)?.some(([step]) => steps[i].has(step))));
+  return second ? {A:first,B:second} : {A:first};
+}
+
+function editCalculation(key) {
+  const existing = state.calculations.get(key);
+  const blocked = dependents(state.calculations,key);
+  const sources = [...rawKeys(), ...state.calculations.keys()].filter(id => !blocked.has(id) &&
+    (!state.hiddenPanels.has(id) || Object.values(existing?.inputs ?? {}).includes(id)));
+  sources.sort((a,b) => priority(a) - priority(b) || panelName(a).localeCompare(panelName(b)));
+  const dialog = $("calc-editor"), form = $("calc-form"), root = $("calc-inputs");
+  const name = $("calc-name"), expression = $("calc-expression"), error = $("calc-error");
+  const save = $("save-calc"), remove = $("delete-calc"), chart = $("calc-chart");
+  const inputs = existing ? {...existing.inputs} : initialInputs(sources,selected(),panelPoints);
+  name.value = existing?.name ?? "";
+  expression.value = existing?.expression ?? (inputs.B ? "A + B" : "A");
+  $("calc-title").textContent = tr(existing ? "editFormula" : "addPanel");
+  save.textContent = tr(existing ? "save" : "addPanel");
+  remove.hidden = !existing;
+  let dispose, frame;
+  function preview() {
+    dispose?.();
+    dispose = null;
+    chart.replaceChildren();
+    $("calc-export").replaceChildren();
+    error.textContent = $("calc-count").textContent = "";
+    $("calc-label").textContent = name.value.trim() || expression.value;
+    save.disabled = true;
+    let parsed;
+    try { parsed = parseFormula(expression.value); }
+    catch { error.textContent = tr("formulaError"); return; }
+    if (parsed.letters.some(letter => !inputs[letter])) {
+      error.textContent = tr("formulaError");
+      return;
+    }
+    const runs = selected(), series = [];
+    let points = 0;
+    for (const run of runs) {
+      const raw = calculatePoints(parsed,inputs,source => panelPoints(run.id,source));
+      if (!raw.length) continue;
+      points += raw.length;
+      series.push({id:run.id,name:run.name,color:state.colors.get(run.id),mode:"raw",original:false,
+        startedAt:run.metadata?.started_at,created:run.created,
+        label:tr("raw"),data:smooth(raw,"raw",0,$("axis").value === "relative")});
+    }
+    if (!series.length) {
+      error.textContent = tr("noOverlap");
+      return;
+    }
+    const box = el("div","plot"), tip = el("div","tip");
+    const badge = el("div","zoom-range");
+    badge.append(el("span"));
+    tip.hidden = true;
+    box.append(el("canvas"),el("canvas","cursor"),tip,badge);
+    chart.append(box);
+    const previewChart = drawChart(box,series,null,null);
+    dispose = previewChart.dispose;
+    $("calc-export").append(chartExportButton(previewChart,$("calc-label").textContent));
+    $("calc-count").textContent = tr("raw") + " · " + tr("formulaPreview",{n:series.length,total:runs.length,points});
+    const title = name.value.trim();
+    if (sources.some(id => panelName(id) === title) || state.hiddenPanels.has(title) ||
+        [...state.calculations].some(([id,def]) => id !== key && def.name === title)) {
+      error.textContent = tr("nameConflict");
+      return;
+    }
+    save.disabled = !title;
+    return {name:title,expression:expression.value.trim(),
+      inputs:Object.fromEntries(parsed.letters.map(letter=>[letter,inputs[letter]]))};
+  }
+  function schedule() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(preview);
+  }
+  function renderInputs() {
+    root.replaceChildren();
+    const letters = Object.keys(inputs).sort();
+    for (const letter of letters) {
+      const row = el("div","row");
+      const select = el("select");
+      select.setAttribute("aria-label",tr("sources") + " " + letter);
+      const choices = new Set(sources);
+      if (inputs[letter]) choices.add(inputs[letter]);
+      for (const id of choices) select.add(new Option(panelName(id),id));
+      select.value = inputs[letter];
+      select.onchange = () => {inputs[letter]=select.value; schedule();};
+      const drop = button(tr("removeSource") + " " + letter,"icon",()=>{
+        delete inputs[letter];
+        renderInputs();
+      },"close");
+      drop.disabled = letters.length === 1;
+      row.append(el("b","",letter),select,drop);
+      root.append(row);
+    }
+    $("add-source").disabled = letters.length >= 26 || !sources.length;
+    $("calc-presets").hidden = !inputs.A || !inputs.B;
+    schedule();
+  }
+  $("add-source").onclick = () => {
+    const letter = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(l => !(l in inputs));
+    inputs[letter] = sources.find(id => !Object.values(inputs).includes(id)) || sources[0];
+    renderInputs();
+  };
+  $("calc-presets").replaceChildren(...["A + B","A − B","A × B","A ÷ B","(A + B) / 2"].map(text =>
+    button(text,"soft",()=>{expression.value=text; schedule();})));
+  name.oninput = expression.oninput = schedule;
+  $("cancel-calc").onclick = () => dialog.close();
+  function commit() {
+    setPref("calculations",[...state.calculations]);
+    for (const id of blocked) state.zoom.delete(id);
+    dialog.close();
+    render();
+  }
+  remove.onclick = () => {
+    dialog.close();
+    hidePanel(key);
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const draft = preview();
+    if (!draft || save.disabled) return;
+    const id = key ?? "Calculated/" + crypto.getRandomValues(new Uint32Array(4)).join("-");
+    state.calculations.set(id,draft);
+    if (!existing) {
+      $("find-metric").value = "";
+      state.folded.delete("Calculated");
+      setPref("folded",[...state.folded]);
+    }
+    commit();
+    if (!existing) {
+      const panel = document.querySelector('[data-metric="'+id+'"]');
+      panel?.scrollIntoView({block:"nearest"});
+    }
+  };
+  dialog.onclose = () => {
+    cancelAnimationFrame(frame);
+    dispose?.();
+    chart.replaceChildren();
+    $("calc-export").replaceChildren();
+  };
+  dialog.showModal();
+  renderInputs();
+}

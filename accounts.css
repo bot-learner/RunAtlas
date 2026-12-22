@@ -1,0 +1,42 @@
+/* Keep the account entry in the original header avatar slot. */
+#account,.auth-dialog .avatar {display:grid;flex:none}
+#account:hover {box-shadow:0 0 0 3px #ffffff38;color:var(--initial)}
+.local-title strong,.account-identity strong,.member strong {overflow-wrap:anywhere}
+#account-dialog {width:min(488px,94vw);max-height:90dvh}
+.auth-dialog h2 {font-size:19px;font-weight:600;letter-spacing:-.35px}
+.auth-dialog p {margin:0}
+.auth-dialog .caption {font-size:13px;line-height:1.55}
+.auth-dialog form,.auth-dialog label {display:grid;gap:6px}
+.auth-dialog form {gap:14px;margin-top:16px}
+.auth-dialog label {font-size:13px;font-weight:500}
+.auth-dialog code {font-size:13px;color:var(--teal);user-select:all}
+.auth-dialog input,#login input {background:var(--control);padding:9px 10px;font-size:14px;border:1px solid var(--border);border-radius:6px}
+.auth-dialog input:focus {outline:2px solid var(--teal);outline-offset:1px}
+.auth-dialog input:read-only {color:var(--muted)}
+.auth-dialog .action {padding:10px 15px;border-radius:6px}
+.auth-error,#account-feedback {font-size:13px;color:var(--error);margin-top:10px}
+#account-feedback {color:var(--teal)}
+.auth-error:empty,#account-feedback:empty {display:none}
+#login::backdrop {background:var(--paper)}
+#login {border:1px solid var(--line);padding:30px}
+#login .account-brand {justify-content:flex-start;margin-bottom:26px;font-size:18px;letter-spacing:-.65px;font-weight:650;color:var(--strong)}
+#setup>p,#disconnect,#members>p {margin-top:14px}
+.account-identity {padding:16px 0;gap:12px}
+.account-identity .avatar {width:40px;height:40px;font-size:17px}
+.account-tabs {gap:22px;border-bottom:1px solid var(--line)}
+.account-tabs button {font-size:13px;border-radius:0;padding:8px 0;border-bottom:2px solid transparent}
+.account-tabs [aria-pressed=true] {color:var(--teal);font-weight:600;border-color:var(--teal)}
+#personal>p {margin:6px 0 12px}
+#personal details {border-top:1px solid var(--line);margin-top:22px;padding-top:16px}
+#personal summary {font-weight:550;cursor:pointer;font-size:14px}
+#new-key {margin-bottom:10px}
+#key-value {font:13px monospace;color:var(--ink)}
+#member-list {max-height:31dvh;overflow:auto;margin-top:10px}
+.member {padding:10px 0;border-bottom:1px solid var(--line);gap:6px}
+.member strong {font-weight:550}
+.member .soft {font-size:12px;padding:6px 8px}
+@media(max-width:760px) {
+  #account {width:25px;height:25px;font-size:12px}
+  #account-dialog {padding:18px}
+  .member {flex-wrap:wrap}
+}

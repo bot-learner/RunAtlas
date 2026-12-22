@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="pageTitle">RunAtlas · Local experiments</title>
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'">
+  <script src="./storage.js"></script>
+  <script src="./theme.js"></script>
+  <script defer src="./i18n.js"></script>
+  <script defer src="./colors.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./projects.css">
+  <script defer src="./chart.js"></script>
+  <script defer src="./chart-export.js"></script>
+  <script defer src="./gpu.js"></script>
+  <script defer src="./panel.js"></script>
+  <script defer src="./layout.js"></script>
+  <script defer src="./run.js"></script>
+  <script defer src="./overview.js"></script>
+  <script defer src="./controls.js"></script>
+  <script defer src="./export.js"></script>
+  <script defer src="./run-list.js"></script>
+  <script defer src="./trash.js"></script>
+  <script defer src="./calculation.js"></script>
+  <script defer src="./hidden-panels.js"></script>
+  <script defer src="./projects.js"></script>
+  <link rel="stylesheet" href="./accounts.css">
+  <script defer src="./accounts.js"></script>
+  <link rel="stylesheet" href="./demo.css">
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <header>
+    <button class="icon mobile" id="menu" data-aria="showList" data-icon="menu"></button>
+    <a class="brand" href="#/projects" data-aria="projects"><img src="./mark.svg" alt="" width="27" height="27">RunAtlas</a>
+    <span class="crumb" data-i18n="local">Local</span><span class="slash">/</span>
+    <a class="crumb" id="projects-home" href="#/projects" data-i18n="projects">Projects</a><span class="slash project-slash">/</span>
+    <div class="project">
+      <button id="project-overview" class="icon" data-icon="cube" data-tip="projectOverview" data-aria="projectOverview"></button>
+      <select id="projects" data-aria="chooseProject"><option data-i18n="projects">Projects</option></select>
+    </div>
+    <div id="run-path" class="run-path" hidden>
+      <span>/</span><a data-i18n="runs">Runs</a><span>/</span><b></b><span>/</span><strong aria-current="page"></strong>
+    </div>
+    <div class="spacer"></div>
+    <div class="refresh-controls">
+      <button id="auto" data-tip="autoRefresh" data-aria="autoRefresh" aria-pressed="true"><i></i><span data-i18n="live">Live</span></button>
+      <button id="refresh-interval" data-tip="interval" data-aria="interval" popovertarget="refresh-options" data-icon="down"><span></span></button>
+    </div>
+    <button class="icon" id="refresh" data-icon="refresh" data-tip="refresh" data-aria="refresh"></button>
+    <button class="icon" id="motion" data-icon="motion" data-aria="motion" data-tip="motion" popovertarget="motion-menu" aria-haspopup="menu"></button>
+    <button class="icon" id="help" data-icon="help" data-tip="guide" data-aria="guide"></button>
+    <div class="preferences">
+      <button class="language" id="language" data-icon="globe" data-tip="language" popovertarget="language-menu" aria-haspopup="menu">
+        <span id="language-label"></span><span class="chevron" data-icon="down"></span>
+      </button>
+      <button class="icon" type="button" id="icon-colors" data-icon="palette" data-aria="iconColors" data-tip="iconColors" aria-haspopup="dialog"></button>
+      <button class="icon" id="theme" type="button" data-aria="dark" data-tip="dark"></button>
+    </div>
+    <button class="avatar" id="account" data-aria="account" data-tip="account" aria-haspopup="dialog">L</button>
+  </header>
+  <div id="motion-menu" class="popup" popover="auto" role="menu" data-aria="motion">
+    <div class="menu-heading" data-i18n="motion"></div>
+    <button role="menuitemradio" value="enhanced" data-icon="check" data-i18n="motionEnhanced"></button>
+    <button role="menuitemradio" value="standard" data-icon="check" data-i18n="motionStandard"></button>
+    <button role="menuitemradio" value="reduced" data-icon="check" data-i18n="motionReduced"></button>
+    <p class="caption" data-i18n="systemMotion"></p>
+  </div>
+  <div id="language-menu" class="popup" popover="auto" role="menu" data-aria="language">
+    <div class="menu-heading" data-i18n="language"></div>
+    <button role="menuitemradio" lang="zh-CN" value="zh-CN" data-icon="check">简体中文</button>
+    <button role="menuitemradio" lang="zh-TW" value="zh-TW" data-icon="check">繁體中文</button>
+    <button role="menuitemradio" lang="en" value="en" data-icon="check">English</button>
+    <button role="menuitemradio" lang="ja" value="ja" data-icon="check">日本語</button>
+  </div>
+  <form id="refresh-options" class="popup" popover="auto" aria-labelledby="interval-label">
+    <label id="interval-label" for="seconds" data-i18n="interval">Auto-refresh interval</label>
+    <div id="interval-presets"></div>
+    <div class="row">
+      <input type="number" id="seconds" min="1" max="3600" step="1" required>
+      <span data-i18n="seconds">seconds</span>
+      <div class="spacer"></div>
+      <button type="submit" class="action" data-i18n="apply">Apply</button>
+    </div>
+  </form>
+  <div id="run-menu" class="popup" popover="manual" role="menu" aria-labelledby="menu-name">
+    <div id="menu-name" class="menu-heading"></div>
+    <button id="pin-run" role="menuitem" data-icon="pin"><span></span></button>
+    <button id="rename-run" role="menuitem" data-icon="edit" data-i18n="renameRun">Rename run</button>
+    <button id="edit-notes" role="menuitem" data-icon="note"><span></span></button>
+    <button id="export-run" role="menuitem" data-icon="download" data-i18n="exportData">Export data</button>
+  </div>
+  <div id="alert" role="alert" hidden></div>
+  <div id="project-hub" hidden>
+    <div class="project-sidebar">
+      <div class="row local-title"><span class="avatar">L</span><strong data-i18n="localWorkspace"></strong></div>
+      <div id="project-scopes">
+        <button data-scope="all" data-icon="projects"><span data-i18n="allProjects"></span><b></b></button>
+        <button data-scope="starred" data-icon="star"><span data-i18n="starred"></span><b></b></button>
+        <button data-scope="running" data-icon="running"><span data-i18n="running"></span><b></b></button>
+      </div>
+      <div id="project-shortcuts"></div>
+    </div>
+    <main class="catalog">
+      <div class="row project-heading">
+        <h1 data-i18n="projects"></h1><span id="project-count" class="count"></span>
+        <div class="spacer"></div>
+        <button class="soft" id="get-started" data-icon="terminal" data-i18n="getStarted"></button>
+        <button class="action" id="new-project" data-icon="plus" data-i18n="newProject"></button>
+      </div>
+      <div class="row project-filters">
+        <label class="search" data-icon="search"><input type="search" id="find-project" data-placeholder="searchProjects" data-aria="searchProjects"></label>
+        <select id="sort-projects" data-aria="sort">
+          <option value="active" data-i18n="lastActive"></option>
+          <option value="name" data-i18n="name"></option>
+          <option value="count" data-i18n="mostRuns"></option>
+          <option value="created" data-i18n="newest"></option>
+        </select>
+      </div>
+      <div id="project-results"></div>
+    </main>
+  </div>
+  <div class="layout">
+    <nav id="rail" data-aria="navigation">
+      <button id="project-tab" class="icon" data-project-tab="project" data-icon="cube" data-i18n="project">Project</button>
+      <button id="workspace" class="icon" data-project-tab="workspace" data-icon="chart" data-i18n="workspace">Workspace</button>
+      <button id="table" class="icon" data-project-tab="table" data-icon="table" data-i18n="runs">Runs</button>
+      <button id="open-info" class="icon" data-run-tab="overview" data-icon="info" data-i18n="overview" hidden>Overview</button>
+      <button id="curves" class="icon" data-run-tab="charts" data-icon="chart" data-i18n="charts" hidden>Charts</button>
+      <button id="open-gpu" class="icon" data-run-tab="gpu" data-icon="gpu" hidden>GPU</button>
+      <button id="open-logs" class="icon" data-run-tab="logs" data-icon="terminal" data-i18n="logs" hidden>Logs</button>
+      <button id="open-files" class="icon" data-run-tab="files" data-icon="folder" data-i18n="files" hidden>Files</button>
+    </nav>
+    <div id="scrim"></div>
+    <aside>
+      <div class="side-top">
+        <div class="row"><h2 data-i18n="runs">Runs</h2><span class="count" id="count">0</span>
+          <span id="pin-count" class="row" data-icon="pin" data-tip="pinned" hidden><span></span></span>
+          <div class="spacer"></div>
+          <button id="open-trash" data-icon="trash" aria-haspopup="dialog"><span data-i18n="trash"></span><b hidden></b></button>
+          <button class="icon" id="hide" data-tip="hideList" data-aria="hideList" data-icon="collapse"></button></div>
+        <label class="search" data-icon="search"><input id="find-run" type="search" data-placeholder="searchRuns" data-aria="searchTags"></label>
+        <div class="row side-controls">
+          <button id="filter-runs" class="soft" data-icon="filter" aria-haspopup="dialog"><span data-i18n="filters">Filters</span><b hidden></b></button>
+          <select id="sort" data-aria="sort"><option value="latest" data-i18n="newest">Newest</option><option value="name" data-i18n="name">Name</option><option value="step" data-i18n="step">Step</option></select>
+          <div class="spacer"></div>
+          <button id="select-runs" class="soft" data-icon="select" data-tip="selectRuns" aria-pressed="false"><span></span></button>
+        </div>
+        <div id="batch-actions" class="row" hidden>
+          <strong id="batch-count" aria-live="polite"></strong>
+          <button id="batch-matches" class="link"></button>
+          <div class="spacer"></div>
+          <button id="batch-delete" data-icon="trash" aria-haspopup="dialog" data-i18n="deleteRuns"></button>
+        </div>
+      </div>
+      <div class="run-list">
+        <div class="list-head">
+          <button class="icon" id="all" data-tip="toggleAll" data-aria="toggleAll" data-icon="eye"></button>
+          <input id="batch-page" type="checkbox" data-aria="selectPage" data-tip="selectPage" hidden>
+          <div class="row"><span data-i18n="name">Name</span><span id="chosen"></span></div>
+          <span class="run-state" data-i18n="state">State</span>
+        </div>
+        <div id="runs"></div>
+      </div>
+      <div id="run-pager" class="run-pager row"></div>
+      <footer><span data-icon="database" data-i18n="local">Local</span><span id="sync"></span></footer>
+    </aside>
+    <main>
+      <div id="workspace-toolbar">
+        <div class="row heading">
+          <button class="icon soft" id="reveal" data-icon="menu" data-tip="toggleList" data-aria="toggleList"></button>
+          <div id="compact-path" class="run-path" hidden><a></a><span>/</span><b></b><span>/</span></div>
+          <h2 id="view-title" data-i18n="myWorkspace">My workspace</h2><span class="badge" data-i18n="personal">Personal view</span>
+          <div class="spacer"></div>
+          <button id="open-hidden" class="soft panel-tray" data-icon="archive" data-tip="hiddenPanels" aria-haspopup="dialog" hidden>
+            <span data-i18n="hiddenPanels"></span><span class="count"></span>
+          </button>
+          <button id="open-storage" class="soft" data-tip="storage" data-aria="storage" data-icon="storage" aria-haspopup="dialog"><span data-i18n="storage"></span></button>
+          <button id="open-export" class="soft" data-tip="exportData" data-aria="exportData" data-icon="download" aria-haspopup="dialog"><span data-i18n="exportData"></span></button>
+          <button id="open-run" class="action" data-tip="openRun" data-icon="arrow" data-i18n="openRun">Open run</button>
+        </div>
+        <section id="run-view" hidden>
+          <div class="row namebar">
+            <button class="soft" id="back" data-icon="back"><span></span></button>
+            <button class="swatch" id="active-color" type="button" data-tip="runColor" data-aria="runColor" aria-haspopup="dialog"></button><select id="active-run" data-aria="switchRun"></select>
+            <span id="active-status"></span>
+          </div>
+        </section>
+        <div id="tools">
+          <div class="row filters">
+            <label class="search" id="metric-search" data-icon="search">
+              <input id="find-metric" type="search" data-placeholder="searchPanels" data-aria="searchMetrics">
+            </label>
+            <button id="reset-order" class="icon soft" data-icon="reset" data-tip="resetOrder" data-aria="resetOrder" hidden></button>
+            <button id="collapse-all" class="icon soft" data-icon="fold" data-tip="toggleGroups" data-aria="toggleGroups"></button>
+            <label class="setting" data-i18n="xAxis">X axis<select id="axis"><option value="step" data-i18n="step">Step</option><option value="relative" data-i18n="relative">Relative step</option></select></label>
+            <select id="columns" data-aria="columns"><option value="0" data-i18n="autoGrid">Auto grid</option><option value="1" data-i18n="oneColumn">1 column</option><option value="2" data-i18n="twoColumns">2 columns</option><option value="3" data-i18n="threeColumns">3 columns</option><option value="4" data-i18n="fourColumns">4 columns</option></select>
+            <button id="add-panel" class="action" data-icon="plus" data-i18n="addPanel" aria-haspopup="dialog">Add panel</button>
+          </div>
+        </div>
+      </div>
+      <div id="table-pager" class="run-pager row" hidden></div>
+      <div id="content"></div>
+    </main>
+  </div>
+  <div id="page-options" class="popup" popover="auto" role="menu" data-aria="perPage"></div>
+  <dialog id="hidden-panels" aria-labelledby="hidden-title" aria-describedby="hidden-help">
+    <div class="row">
+      <h2 id="hidden-title" data-i18n="hiddenPanels"></h2>
+      <span id="hidden-count" class="count"></span>
+      <div class="spacer"></div>
+      <button class="icon" data-icon="close" data-aria="close"></button>
+    </div>
+    <p id="hidden-help" data-i18n="hiddenHelp"></p>
+    <label class="search" data-icon="search">
+      <input id="hidden-search" type="search" data-placeholder="searchPanels" data-aria="searchPanels" autocomplete="off" autofocus>
+    </label>
+    <div id="hidden-list"></div>
+    <div class="row">
+      <div class="spacer"></div>
+      <button id="restore-all" class="action" data-icon="restore" data-i18n="restoreAll"></button>
+    </div>
+  </dialog>
+  <dialog id="trash-dialog" aria-labelledby="trash-title" aria-describedby="trash-help">
+    <div class="row">
+      <h2 id="trash-title"></h2><span id="trash-project" class="count"></span>
+      <div class="spacer"></div>
+      <button class="icon" data-icon="close" data-aria="close"></button>
+    </div>
+    <p id="trash-help" data-i18n="trashHelp"></p>
+    <p id="trash-warning" data-i18n="trashWarning" hidden></p>
+    <label class="search" data-icon="search" id="trash-find">
+      <input type="search" id="trash-search" data-placeholder="searchRuns" data-aria="searchRuns" autocomplete="off">
+    </label>
+    <div class="export-choices">
+      <div class="row">
+        <label class="row" id="restore-matches"><input id="trash-all" type="checkbox"><span></span></label>
+        <div class="spacer"></div>
+        <span id="trash-count" aria-live="polite"></span>
+      </div>
+      <div id="trash-list" role="group" data-aria="runs"></div>
+    </div>
+    <p id="trash-error" class="error" role="alert"></p>
+    <div class="row dialog-actions">
+      <div class="spacer"></div>
+      <button class="soft" id="trash-cancel"></button>
+      <button class="action" id="trash-submit"></button>
+    </div>
+  </dialog>
+  <dialog id="filter-editor" aria-labelledby="filter-title">
+    <form id="filter-form">
+      <div class="row">
+        <h2 id="filter-title" data-i18n="filters"></h2>
+        <div class="spacer"></div>
+        <button class="icon" type="button" data-icon="close" data-aria="close"></button>
+      </div>
+      <div class="row filter-join">
+        <select id="filter-join" data-aria="matchRules">
+          <option value="all" data-i18n="matchAll"></option>
+          <option value="any" data-i18n="matchAny"></option>
+        </select>
+        <div class="spacer"></div>
+        <span id="match-count" class="caption" aria-live="polite"></span>
+      </div>
+      <div id="filter-rules"></div>
+      <button type="button" id="add-filter" class="link" data-icon="plus" data-i18n="addFilter"></button>
+      <div class="row dialog-actions">
+        <button type="button" id="clear-filters" class="link" data-i18n="clearAll"></button>
+        <div class="spacer"></div>
+        <button type="button" class="soft" id="cancel-filters" data-i18n="cancel"></button>
+        <button type="submit" class="action" data-i18n="apply"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="calc-editor" aria-labelledby="calc-title">
+    <form id="calc-form">
+      <div class="row">
+        <h2 id="calc-title"></h2>
+        <div class="spacer"></div>
+        <button type="button" class="icon" data-icon="close" data-aria="close"></button>
+      </div>
+      <div class="calc-body">
+        <section class="calc-preview">
+          <div class="row calc-preview-head">
+            <h3 id="calc-label"></h3>
+            <div id="calc-export"></div>
+          </div>
+          <div id="calc-chart"></div>
+          <div id="calc-count" class="caption" aria-live="polite"></div>
+        </section>
+        <section class="calc-settings">
+          <label for="calc-name" data-i18n="panelName"></label>
+          <input id="calc-name" required maxlength="90" autocomplete="off">
+          <div class="row calc-heading">
+            <h3 data-i18n="sources"></h3>
+            <div class="spacer"></div>
+            <button type="button" id="add-source" class="link" data-icon="plus" data-i18n="addSource"></button>
+          </div>
+          <div id="calc-inputs"></div>
+          <label for="calc-expression" data-i18n="formula"></label>
+          <input id="calc-expression" maxlength="256" autocomplete="off" required spellcheck="false" placeholder="(A + B) / 2">
+          <div class="row" id="calc-presets"></div>
+          <p data-i18n="formulaHelp"></p>
+          <div class="error" id="calc-error" role="alert"></div>
+        </section>
+      </div>
+      <div class="row dialog-actions">
+        <button type="button" id="delete-calc" class="link" data-i18n="removePanel"></button>
+        <div class="spacer"></div>
+        <button type="button" class="soft" id="cancel-calc" data-i18n="cancel"></button>
+        <button type="submit" id="save-calc" class="action"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="storage-dialog" aria-labelledby="storage-title">
+    <div class="row">
+      <h2 id="storage-title" data-i18n="storage"></h2>
+      <div class="spacer"></div>
+      <button type="button" class="icon" data-icon="close" data-aria="close"></button>
+    </div>
+    <div class="row storage-controls">
+      <select id="storage-scope" data-aria="storageScope"></select>
+      <button class="icon soft" id="storage-refresh" data-icon="refresh" data-aria="refresh" data-tip="refresh"></button>
+    </div>
+    <div id="storage-content" aria-live="polite"></div>
+  </dialog>
+  <dialog id="export-dialog" aria-labelledby="export-title" aria-describedby="export-help">
+    <form id="export-form">
+      <div class="row">
+        <h2 id="export-title" data-i18n="exportData"></h2>
+        <span id="export-project" class="count"></span>
+        <div class="spacer"></div>
+        <button type="button" class="icon" data-icon="close" data-aria="close"></button>
+      </div>
+      <p id="export-help" data-i18n="exportHelp"></p>
+      <fieldset id="export-fields">
+        <label class="search" data-icon="search"><input type="search" id="export-search" data-placeholder="searchRuns" data-aria="searchTags" autocomplete="off"></label>
+        <div class="export-choices">
+          <div class="row">
+            <label class="row"><input id="export-all" type="checkbox"><span data-i18n="selectAll"></span></label>
+            <div class="spacer"></div>
+            <span id="export-count" class="caption" aria-live="polite"></span>
+          </div>
+          <div id="export-list" role="group" data-aria="runs"></div>
+        </div>
+        <div class="export-format" role="group" data-aria="exportFormat">
+          <label><input type="radio" name="format" value="csv" checked><span data-i18n="mergeCsv"></span></label>
+          <label><input type="radio" name="format" value="zip"><span data-i18n="zipCsv"></span></label>
+        </div>
+      </fieldset>
+      <p id="export-fallback" data-i18n="browserDownload" hidden></p>
+      <div id="export-error" class="error" role="alert"></div>
+      <div class="row editor-footer">
+        <div class="spacer"></div>
+        <button id="export-cancel" type="button" class="soft" data-i18n="cancel"></button>
+        <button id="export-save" type="submit" class="action" data-icon="download"><span></span></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="project-editor" aria-labelledby="project-editor-title">
+    <form id="project-form">
+      <div class="row"><h2 id="project-editor-title"></h2><div class="spacer"></div>
+        <button type="button" class="icon" data-icon="close" data-aria="close"></button>
+      </div>
+      <label><span data-i18n="projectId"></span>
+        <input id="project-id" required maxlength="96" autocomplete="off" spellcheck="false" placeholder="qwen4-iql" aria-describedby="project-id-hint">
+        <small class="caption" id="project-id-hint" data-i18n="projectIdHint"></small>
+      </label>
+      <label><span data-i18n="displayName"></span>
+        <input id="project-name" maxlength="120" data-placeholder="projectNameHint">
+      </label>
+      <label><span data-i18n="description"></span>
+        <textarea id="project-desc" rows="6" maxlength="4000"></textarea>
+      </label>
+      <p id="project-error" role="alert"></p>
+      <div class="row"><div class="spacer"></div>
+        <button type="button" class="soft" id="project-cancel" data-i18n="cancel"></button>
+        <button type="submit" class="action" id="project-save"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="run-editor" aria-labelledby="run-editor-title">
+    <form id="run-form">
+      <div class="row">
+        <h2 id="run-editor-title"></h2>
+        <div class="spacer"></div>
+        <button type="button" class="icon" data-icon="close" data-aria="close"></button>
+      </div>
+      <div id="run-description" class="caption"></div>
+      <input id="run-title" data-aria="name" maxlength="180" required autocomplete="off">
+      <textarea id="run-notes" aria-labelledby="run-editor-title" data-placeholder="notes" maxlength="10000" rows="5"></textarea>
+      <div id="run-error" class="error" role="alert"></div>
+      <div class="row">
+        <div class="spacer"></div>
+        <button type="button" class="soft" id="cancel-run" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="action" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="color-picker" aria-labelledby="color-title">
+    <div class="row">
+      <h2 id="color-title"></h2>
+      <button type="button" class="icon" data-icon="close" data-aria="close"></button>
+    </div>
+    <div id="color-options"></div>
+    <div class="row color-actions">
+      <button type="button" class="link" id="color-reset"></button>
+      <label id="custom-color"><input type="color" data-aria="customColor"><span data-i18n="customColor">Custom</span></label>
+    </div>
+  </dialog>
+  <dialog id="panel-editor" aria-labelledby="editor-title">
+    <form id="panel-form">
+      <div class="editor-body">
+        <div class="editor-chart">
+          <div id="panel-preview"></div>
+          <p data-i18n="zoomHelp"></p>
+        </div>
+        <div class="editor-controls">
+          <div class="row">
+            <h2 id="editor-title" data-i18n="editPanel">Edit panel</h2><div class="spacer"></div>
+            <button class="icon" type="button" data-icon="close" data-aria="close"></button>
+          </div>
+          <label for="panel-scope" data-i18n="applyTo">Apply to</label>
+          <div class="row editor-scope">
+            <button type="button" id="scope-color" class="swatch" data-aria="lineColor" data-tip="lineColor" aria-haspopup="dialog"></button>
+            <select id="panel-scope"></select>
+          </div>
+          <label for="panel-mode" data-i18n="smoothing">Smoothing</label>
+          <select id="panel-mode"></select>
+          <div id="panel-strength">
+            <label for="panel-number" id="panel-parameter" data-i18n="weight">Weight</label>
+            <div class="row">
+              <input type="range" id="panel-slider" data-aria="strength">
+              <input type="number" id="panel-number" required>
+            </div>
+          </div>
+          <label id="panel-original-label"><input type="checkbox" id="panel-original"><span data-i18n="showOriginal">Show original</span></label>
+          <p id="panel-help"></p>
+          <p id="panel-inheritance"></p>
+          <div class="axis-settings">
+            <div class="row">
+              <strong data-i18n="axisRange">Panel axis ranges</strong><div class="spacer"></div>
+              <button type="button" id="axes-auto" data-i18n="autoAxes">Reset to auto</button>
+            </div>
+            <div class="axis-inputs">
+              <label><span data-i18n="xMin">X min</span><input type="number" data-bound="xMin" step="any" data-placeholder="auto"></label>
+              <label><span data-i18n="xMax">X max</span><input type="number" data-bound="xMax" step="any" data-placeholder="auto"></label>
+              <label><span data-i18n="yMin">Y min</span><input type="number" data-bound="yMin" step="any" data-placeholder="auto"></label>
+              <label><span data-i18n="yMax">Y max</span><input type="number" data-bound="yMax" step="any" data-placeholder="auto"></label>
+            </div>
+            <p id="axis-error" role="alert" data-i18n="invalidRange" hidden></p>
+          </div>
+        </div>
+      </div>
+      <div class="row editor-footer">
+        <button type="button" id="panel-reset" class="soft" data-tip="resetHelp" data-i18n="resetPanel">Reset panel</button>
+        <div class="spacer"></div>
+        <button type="button" id="panel-cancel" class="soft" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="action" data-i18n="apply">Apply</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="row guide-title">
+      <h2 id="guide-title" data-i18n="connectGuide"></h2>
+      <div class="spacer"></div>
+      <button class="icon" data-icon="close" data-aria="close"></button>
+    </div>
+    <div id="guide-steps" role="group" data-aria="guide"></div>
+    <div id="guide-body"></div>
+    <div class="row guide-bottom">
+      <div class="spacer"></div>
+      <button class="action" id="guide-next"></button>
+    </div>
+  </dialog>
+  <dialog id="login" class="auth-dialog" aria-labelledby="login-heading">
+    <div class="row account-brand"><img src="./mark.svg" width="30" height="30" alt="">RunAtlas</div>
+    <h2 id="login-heading"></h2>
+    <form id="login-form">
+      <p class="caption" id="login-help" data-i18n="tokenHelp"></p>
+      <label id="login-name"><span data-i18n="username"></span><input name="username" required autocomplete="username" maxlength="48"></label>
+      <label><span id="login-secret"></span><input name="password" type="password" required autocomplete="current-password"></label>
+      <p class="auth-error" role="alert"></p>
+      <button class="action" id="sign-in"></button>
+    </form>
+  </dialog>
+  <dialog id="account-dialog" class="auth-dialog" aria-labelledby="account-heading">
+    <div class="row">
+      <h2 id="account-heading" data-i18n="account"></h2>
+      <div class="spacer"></div><button class="icon" data-icon="close" data-aria="close"></button>
+    </div>
+    <div id="setup">
+      <p class="caption" data-i18n="setupHelp"></p>
+      <form id="setup-form">
+        <label><span data-i18n="setupCode"></span><code>./runatlas/run.sh setup-code</code>
+          <input name="code" type="password" autocomplete="off" required data-placeholder="setupPlaceholder"></label>
+        <label><span data-i18n="username"></span><input name="username" required maxlength="48" autocomplete="username"></label>
+        <label><span data-i18n="password"></span><input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="256" data-placeholder="passwordHint"></label>
+        <label><span data-i18n="confirmPassword"></span><input name="confirm" type="password" autocomplete="new-password" required minlength="10" maxlength="256"></label>
+        <button class="action" data-i18n="setupButton"></button>
+      </form>
+      <button id="disconnect" class="link" data-i18n="signOut"></button>
+    </div>
+    <div id="account-settings" hidden>
+      <div class="row account-identity">
+        <span class="avatar"></span>
+        <div><strong id="account-name"></strong><p class="caption" id="account-role"></p></div>
+        <div class="spacer"></div><button id="sign-out" class="soft" data-i18n="signOut"></button>
+      </div>
+      <div class="row account-tabs">
+        <button id="personal-tab" data-i18n="myAccount"></button>
+        <button id="members-tab" data-i18n="manageAccounts"></button>
+      </div>
+      <section id="personal">
+        <h3 data-i18n="apiKey"></h3>
+        <p class="caption" data-i18n="keyHelp"></p>
+        <div class="row" id="new-key" hidden>
+          <input id="key-value" readonly data-aria="apiKey" autocomplete="off">
+          <button class="soft" id="copy-key" data-i18n="copyKey"></button>
+        </div>
+        <div class="row">
+          <button class="soft" id="generate-key"></button>
+          <button class="soft" id="revoke-key" data-i18n="revokeKey"></button>
+        </div>
+        <details>
+          <summary data-i18n="changePassword"></summary>
+          <form id="password-form">
+            <input name="username" autocomplete="username" hidden>
+            <label><span data-i18n="currentPassword"></span><input name="current" type="password" required autocomplete="current-password"></label>
+            <label><span data-i18n="newPassword"></span><input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="256" data-placeholder="passwordHint"></label>
+            <label><span data-i18n="confirmPassword"></span><input name="confirm" type="password" autocomplete="new-password" required minlength="10" maxlength="256"></label>
+            <button class="action" data-i18n="changePassword"></button>
+          </form>
+        </details>
+      </section>
+      <section id="members" hidden>
+        <p class="caption" data-i18n="memberHelp"></p>
+        <div id="member-list"></div>
+        <form id="member-form">
+          <label><span data-i18n="username"></span><input name="username" maxlength="48" autocomplete="off" required></label>
+          <label><span data-i18n="newPassword"></span><input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="256" data-placeholder="passwordHint"></label>
+          <div class="row"><button class="action" id="save-member"></button>
+            <button type="button" class="soft" id="cancel-member" data-i18n="cancel"></button></div>
+        </form>
+      </section>
+    </div>
+    <p class="auth-error" role="alert"></p>
+    <p id="account-feedback" role="status"></p>
+  </dialog>
+</body>
+</html>
