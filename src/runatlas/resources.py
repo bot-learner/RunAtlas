@@ -79,6 +79,9 @@ def storage_report(store, project):
         for run, size in conn.execute(
                 "SELECT run,sum(length(CAST(run||stream||message AS BLOB))+16) FROM console GROUP BY run"):
             runs[run]["logs"] = size
+        for run, size in conn.execute(
+                "SELECT run,sum(length(CAST(run||kind||payload AS BLOB))+16) FROM run_records GROUP BY run"):
+            runs[run]["meta"] += size
         for run, size, count, meta in conn.execute("""
             SELECT run,sum(size),count(*),sum(length(CAST(run||id||path||sha256 AS BLOB))+16)
             FROM files GROUP BY run
@@ -253,10 +256,12 @@ def save_file(store, project, run, name, body, size, *, event=None):
         raise
 
 
-def list_files(store, project, run):
+def list_files(store, project, run, *, limit_only=False):
     with store.connection(project) as conn:
         conn.execute("BEGIN")
         get_run(conn, run)
+        if limit_only:
+            return {"max_bytes": max_upload()}
         rows = conn.execute("SELECT * FROM files WHERE run=? ORDER BY path,uploaded DESC", (run,))
         return {"files": [dict(row) for row in rows], "max_bytes": max_upload(),
                 "lines": conn.execute("SELECT coalesce(max(line),0) FROM console WHERE run=?", (run,)).fetchone()[0]}

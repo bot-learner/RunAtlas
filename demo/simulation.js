@@ -16,11 +16,11 @@ export function simulateRun(project, trial, index, start, now) {
   const created = updated - last;
   const running = live && elapsed < 1800;
   const config = {model:project.model, learning_rate:lr, batch_size:project.batch,
-    seed:index + 42, synthetic:true};
+    seed:index + 42, synthetic:true, ...trial[7]};
   if (project.id === "llm-finetuning") config.lora_rank = Number(id.split("-")[1]);
   return {id, name, notes, status:running ? "running" : live ? "finished" : status,
     created, updated, revision:last, last_step:last, config, tags:["demo",id], pinned_at:null,
-    metadata:{author:["Avery","Morgan","Kai"][index % 3], hostname:"demo-node-" + (index + 1),
+    metadata:{...trial[7], author:["Avery","Morgan","Kai"][index % 3], hostname:"demo-node-" + (index + 1),
       started_at:created, ended_at:running ? null : updated,
       active_since:running ? created : null, tracked_seconds:running ? 0 : last,
       program:"train.py", os:"Linux", python_version:"3.12", gpu_count:project.devices,
@@ -29,6 +29,17 @@ export function simulateRun(project, trial, index, start, now) {
 
 function readings(run, step) {
   const {seed, learning_rate:lr, lora_rank:rank} = run.config;
+  if (run.config.group) {
+    const swap = run.config.group === "Random Feature Swapping";
+    const t = step / 600, bias = seed === 7 ? -1 : seed === 42 ? 0 : 1;
+    const decay = Math.exp(-t * (swap ? 5.4 : 4.2));
+    const noise = .009 * sampleNoise(step,seed) + .013 * Math.sin(.084*step + seed);
+    const loss = .98*decay + (swap ? .116 : .281) + bias*(.026+.02*decay) + noise;
+    return {"train/loss":loss,"val/loss":loss+.044+.016*Math.cos(step/16),
+      "val/finger_error_mm":3.5+loss*12,"val/penetration_mm":.45+loss*3.7,
+      "val/success_pct":94-52*loss+1.2*Math.cos(step/21+seed),
+      "epoch":step/30,"frames":step*run.config.batch_size};
+  }
   const project = examples.find(p => p.model === run.config.model);
   const quality = project.trials[seed - 42][6];
   const t = step / 600, n = sampleNoise(step,seed), v = sampleNoise(step,seed + 17);
@@ -70,6 +81,7 @@ export function metricsFor(run, exclude = []) {
   for (let i = 1; i <= run.last_step; i++) {
     const data = readings(run,i);
     for (const key of keys) {
+      if (key.startsWith("val/") && i % 10) continue;
       if ((key.startsWith("validation/") || key.startsWith("eval/")) && i % 10) continue;
       series[key].push([i, Number(data[key].toPrecision(6))]);
     }

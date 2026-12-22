@@ -8,11 +8,11 @@ const project = catalog + "/image-classification";
 const runs = project + "/runs";
 const cosine = runs + "/cosine";
 
-function visitor() {
+function visitor(statistics = false) {
   let now = 1750000000;
   const saved = new Map();
   const reload = () => createDemoAPI({
-    getItem: key => saved.get(key),
+    statistics, getItem: key => saved.get(key),
     setItem: (key,value) => saved.set(key,value)
   },() => now);
   const api = reload();
@@ -102,4 +102,25 @@ with ZipFile(BytesIO(sys.stdin.buffer.read())) as z:
     sys.stdout.buffer.write(z.read(z.namelist()[0]))
 `],{input:Buffer.from(archive)});
   assert.equal(new TextDecoder().decode(content),csv);
+});
+
+test("statistics demo has two methods, three matching seeds and aligned evaluation steps",async () => {
+  const {json} = visitor(true);
+  const root = catalog + "/glove2dex/runs";
+  const items = await json(root);
+  const keys = await json(catalog+"/glove2dex/metric-keys");
+  assert.equal(items.length,6);
+  assert.deepEqual(Object.keys(keys).sort(),items.map(r=>r.id).sort());
+  assert.ok(keys[items[0].id].includes("val/finger_error_mm"));
+  for (const group of ["Human Only","Random Feature Swapping"]) {
+    const members = items.filter(r=>r.metadata.group === group);
+    assert.deepEqual(members.map(r=>r.metadata.seed),[7,42,103]);
+    for (const run of members) {
+      const {series} = await json(root + "/" + run.id);
+      assert.equal(series["train/loss"].length,600);
+      assert.equal(series["val/finger_error_mm"].length,60);
+      assert.deepEqual(series.epoch.at(-1),[600,20]);
+      assert.deepEqual(series.frames.at(-1),[600,19200]);
+    }
+  }
 });

@@ -112,6 +112,8 @@ header {
 }
 header,header option {background:#141517;color:var(--ink)}
 .brand {flex:none;font-size:18px;font-weight:700;letter-spacing:-.6px;margin-right:11px;color:var(--strong)}
+.preview-version {color:#ffdb8b;background:#392e19;border:1px solid #66502b;border-radius:5px;padding:2px 6px;font-size:11px;font-weight:600;letter-spacing:0;white-space:nowrap}
+@media(max-width:1050px) {.preview-version {display:none}}
 .crumb,.slash,.project {font-size:13px}
 .crumb {color:var(--subtle)}
 .slash {color:var(--muted)}

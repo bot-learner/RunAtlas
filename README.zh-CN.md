@@ -28,12 +28,14 @@
 
 ## 快速开始
 
+**0.9 预览版 1** 新增多随机种子统计、自定义横轴、时序媒体和运行环境记录。请在看板服务端和训练机上安装相同的预览版。安装稳定版可用 `python -m pip install runatlas`。
+
 **Python 3.10+ · 运行时零第三方依赖 · [MIT 许可证](LICENSE)**
 
 Python SDK 和看板服务端都只使用标准库。从 [PyPI 安装 RunAtlas](https://pypi.org/project/runatlas/) 时，无需调整训练环境中已有的依赖，也无需安装 Docker 或注册云账号。
 
 ```bash
-python -m pip install runatlas
+python -m pip install runatlas==0.9.0b1
 runatlas serve --background
 ```
 
@@ -76,7 +78,7 @@ with runatlas.init(project="vision-demo", name="Baseline") as run:
 技能文件包含在源码仓库和部署 ZIP 中。如果你通过 pip 安装了 RunAtlas，可以先下载源码获取技能。
 
 ```bash
-git clone https://github.com/bot-learner/RunAtlas.git
+git clone --branch v0.9.0b1 https://github.com/bot-learner/RunAtlas.git
 cd RunAtlas
 ```
 

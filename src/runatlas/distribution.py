@@ -16,7 +16,7 @@ NAME = f"runatlas-{__version__}"
 WHEEL = NAME + "-py3-none-any.whl"
 MODULES = ("__init__", "__main__", "accounts", "client", "console", "delivery", "deploy", "distribution",
            "environment", "gpu", "importer", "onboarding", "connection", "resources", "server", "storage",
-           "service", "access", "system/autostart",
+           "service", "access", "system/autostart", "system/provenance", "media",
            "system/__init__", "system/platform", "system/cpu", "system/memory",
            "system/gpu/__init__", "system/gpu/fallback", "system/gpu/nvidia")
 

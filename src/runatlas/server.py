@@ -27,6 +27,10 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/colors.js": ("colors.js", "text/javascript"),
           "/i18n.js": ("i18n.js", "text/javascript"),
           "/chart.js": ("chart.js", "text/javascript"),
+          "/axes.js": ("axes.js", "text/javascript"),
+          "/statistics.js": ("statistics.js", "text/javascript"),
+          "/history.js": ("history.js", "text/javascript"),
+          "/research.css": ("research.css", "text/css"),
           "/gpu.js": ("gpu.js", "text/javascript"),
           "/chart-export.js": ("chart-export.js", "text/javascript"),
           "/panel.js": ("panel.js", "text/javascript"),
@@ -281,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(self.store.update_project(project, self.payload()))
             case "GET", ["api", "projects", project, "runs"]:
                 return self.reply(self.store.runs(project))
+            case "GET", ["api", "projects", project, "metric-keys"]:
+                return self.reply(self.store.metric_keys(project))
             case "GET", ["api", "projects", project, "trash"]:
                 return self.reply(self.store.trash(project))
             case "POST", ["api", "projects", project, ("trash" | "restore") as action]:
@@ -316,6 +322,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(self.store.detail(project, run, exclude=data["exclude"]))
             case "POST", ["api", "projects", project, "runs", run, "log"]:
                 return self.reply(self.store.append(project, run, self.payload(), event=event))
+            case "POST", ["api", "projects", project, "runs", run, "checkpoint"]:
+                return self.reply(self.store.checkpoint(project, run, self.payload(), event=event, timestamp=timestamp))
+            case "GET", ["api", "projects", project, "runs", run, "records"]:
+                return self.reply(self.store.records(project, run))
             case "POST", ["api", "projects", project, "runs", run, "gpu"]:
                 return self.reply(self.store.append_gpu(project, run, self.payload(), event=event))
             case "GET", ["api", "projects", project, "runs", run, "gpu"]:
@@ -336,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.wfile.write(chunk)
                 return
             case "GET", ["api", "projects", project, "runs", run, "files"]:
-                return self.reply(resources.list_files(self.store, project, run))
+                return self.reply(resources.list_files(self.store, project, run, limit_only=params.get("limit_only") == "1"))
             case "GET", ["api", "projects", project, "runs", run, ("config.json" | "summary.json") as name]:
                 with self.store.connection(project) as conn:
                     conn.execute("BEGIN")

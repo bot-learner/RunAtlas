@@ -64,12 +64,12 @@ function chartFigure(title, {domain,zoom,series}, axisLabel) {
     label(s,left-12,py(value),14,color("axis"),"end");
   }
   const spacing = Math.max(82, ...[xMin,xMax].map(n=>measure.measureText(tickText(n,xMin,xMax)).width+28));
-  for (const v of zoomScale(xMin,xMax,Math.max(2,Math.floor((right-left)/spacing)),true)) {
+  for (const v of zoomScale(xMin,xMax,Math.max(2,Math.floor((right-left)/spacing)),!series.some(line=>line.continuousX))) {
     const s = tickText(v,xMin,xMax);
     const pad = measure.measureText(s).width/2 + 6;
     label(s,Math.min(width-pad,Math.max(pad,px(v))),bottom+22,14,color("axis"),"middle");
   }
-  label(axisLabel ?? tr($("axis").value),(left+right)/2,bottom+52,15,color("subtle"),"middle");
+  label(axisLabel ?? xTitle($("axis").value),(left+right)/2,bottom+52,15,color("subtle"),"middle");
 
   const layers = traceOrder(series);
   for (const raw of [true,false]) {

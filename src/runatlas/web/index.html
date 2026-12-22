@@ -27,12 +27,16 @@
   <script defer src="/projects.js"></script>
   <link rel="stylesheet" href="/accounts.css">
   <script defer src="/accounts.js"></script>
+  <link rel="stylesheet" href="/research.css">
+  <script defer src="/axes.js"></script>
+  <script defer src="/statistics.js"></script>
+  <script defer src="/history.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <header>
     <button class="icon mobile" id="menu" data-aria="showList" data-icon="menu"></button>
-    <a class="brand" href="#/projects" data-aria="projects"><img src="/mark.svg" alt="" width="27" height="27">RunAtlas</a>
+    <a class="brand" href="#/projects" data-aria="projects"><img src="/mark.svg" alt="" width="27" height="27">RunAtlas<span class="preview-version">0.9 Preview</span></a>
     <span class="crumb" data-i18n="local">Local</span><span class="slash">/</span>
     <a class="crumb" id="projects-home" href="#/projects" data-i18n="projects">Projects</a><span class="slash project-slash">/</span>
     <div class="project">
@@ -127,11 +131,13 @@
       <button id="project-tab" class="icon" data-project-tab="project" data-icon="cube" data-i18n="project">Project</button>
       <button id="workspace" class="icon" data-project-tab="workspace" data-icon="chart" data-i18n="workspace">Workspace</button>
       <button id="table" class="icon" data-project-tab="table" data-icon="table" data-i18n="runs">Runs</button>
+      <button id="statistics" class="icon" data-project-tab="statistics" data-icon="stats" data-i18n="statistics">Statistics</button>
       <button id="open-info" class="icon" data-run-tab="overview" data-icon="info" data-i18n="overview" hidden>Overview</button>
       <button id="curves" class="icon" data-run-tab="charts" data-icon="chart" data-i18n="charts" hidden>Charts</button>
       <button id="open-gpu" class="icon" data-run-tab="gpu" data-icon="gpu" hidden>GPU</button>
       <button id="open-logs" class="icon" data-run-tab="logs" data-icon="terminal" data-i18n="logs" hidden>Logs</button>
       <button id="open-files" class="icon" data-run-tab="files" data-icon="folder" data-i18n="files" hidden>Files</button>
+      <button id="open-media" class="icon" data-run-tab="media" data-icon="media" data-i18n="media" hidden>Media</button>
     </nav>
     <div id="scrim"></div>
     <aside>
@@ -195,13 +201,56 @@
             </label>
             <button id="reset-order" class="icon soft" data-icon="reset" data-tip="resetOrder" data-aria="resetOrder" hidden></button>
             <button id="collapse-all" class="icon soft" data-icon="fold" data-tip="toggleGroups" data-aria="toggleGroups"></button>
-            <label class="setting" data-i18n="xAxis">X axis<select id="axis"><option value="step" data-i18n="step">Step</option><option value="relative" data-i18n="relative">Relative step</option></select></label>
+            <label class="setting" data-i18n="xAxis">X axis<select id="axis"><option value="step" data-i18n="step">Step</option><option value="relative" data-i18n="relative">Relative step</option><option value="epoch" data-i18n="epoch">Epoch</option></select></label>
             <select id="columns" data-aria="columns"><option value="0" data-i18n="autoGrid">Auto grid</option><option value="1" data-i18n="oneColumn">1 column</option><option value="2" data-i18n="twoColumns">2 columns</option><option value="3" data-i18n="threeColumns">3 columns</option><option value="4" data-i18n="fourColumns">4 columns</option></select>
             <button id="add-panel" class="action" data-icon="plus" data-i18n="addPanel" aria-haspopup="dialog">Add panel</button>
           </div>
         </div>
       </div>
       <div id="table-pager" class="run-pager row" hidden></div>
+      <details id="stat-guide">
+        <summary class="row"><span data-icon="stats"></span><span data-i18n="statGuide"></span><span data-icon="down"></span></summary>
+        <section>
+          <h3 data-i18n="statGuideStart"></h3>
+          <ol>
+            <li data-i18n="statGuideRuns"></li>
+            <li data-i18n="statGuideAxes"></li>
+            <li data-i18n="statGuideCreate"></li>
+          </ol>
+        </section>
+        <section>
+          <h3 data-i18n="statGuideSeeds"></h3>
+          <p data-i18n="statGuideWhy"></p>
+          <figure>
+            <div><strong data-i18n="statMethodA"></strong><span>7</span><span>42</span><span>103</span></div>
+            <div><strong data-i18n="statMethodB"></strong><span>7</span><span>42</span><span>103</span></div>
+            <figcaption data-i18n="statGuideExample"></figcaption>
+          </figure>
+          <details>
+            <summary data-i18n="statGuideGroups"></summary>
+            <p data-i18n="statGuideManual"></p>
+            <p data-i18n="statGuideSDK"></p>
+            <pre><code>runatlas.init(
+    project="demo",
+    group="A", seed=7
+)</code></pre>
+          </details>
+        </section>
+        <section>
+          <h3 data-i18n="statGuideRead"></h3>
+          <dl>
+            <dt data-i18n="statMean"></dt><dd data-i18n="statGuideMean"></dd>
+            <dt>SD</dt><dd data-i18n="statGuideSD"></dd>
+            <dt>95% CI</dt><dd data-i18n="statGuideCI"></dd>
+          </dl>
+          <p data-i18n="statGuideBand"></p>
+          <details>
+            <summary data-i18n="statGuideRules"></summary>
+            <p data-i18n="statGuideCount"></p>
+            <p data-i18n="statGuideFinal"></p>
+          </details>
+        </section>
+      </details>
       <div id="content"></div>
     </main>
   </div>

@@ -16,6 +16,8 @@ python demo/build.py --serve --port 5094
   <sub>On a remote machine, forward port 5094 first. Press Ctrl+C in the terminal to stop the preview.</sub>
 </p>
 
+[Open the multi-seed Statistics demo](http://127.0.0.1:5094/?example=statistics) to compare two methods with seeds 7, 42 and 103. Click **Add analysis** to select runs, one metric, the X axis and shading. Create another analysis to compare settings or export a LaTeX table for each one. The curves are synthetic.
+
 ## Things to try
 
 | Open a project | Runs | What to try |

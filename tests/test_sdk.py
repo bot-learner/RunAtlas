@@ -197,3 +197,83 @@ with runatlas.init(run_id='trial', capture_environment=False):
         self.stop()
         with self.assertRaises(Unavailable):
             runatlas.init(mode="online",capture_environment=False)
+
+    def test_launch_identity_filtered_offline_and_on_resume(self):
+        args = ["python", "-u", "model.py", "--api-key", "private-argument",
+                "--secret=private-code", "--url", "https://user:private-url@host/path?q=private-query",
+                "--corpus", "private-name", "--max_tokens", "1024"]
+        config = {"max_tokens": 1024, "nested": [{"api_key":"private-config", "corpus":"private-data"}]}
+        with patch.object(sys,"orig_argv",args), patch("runatlas.environment.collect",return_value={}), \
+                patch("runatlas.system.provenance.git",side_effect=["abc123","dev"," M file"]):
+            with runatlas.init(run_id="trial", group="Human Only", seed=0, mode="offline",
+                               redact_keys=["corpus"], config=config, gpu_interval=0) as run:
+                self.assertEqual(runatlas.log({"loss": 1}, step=5, epoch=.5),5)
+                runatlas.log_console("Authorization: Bearer private-bearer")
+                print("corpus=private-console")
+                runatlas.log_checkpoint(self.root / "checkpoint.pt")
+        self.assertNotIn(b"private-",run._box.db.read_bytes())
+        self.assertEqual(config["nested"][0]["api_key"],"private-config")
+        run.sync()
+        info = self.client.request("GET",self.path)
+        self.assertEqual(info["series"]["epoch"],[[5,.5]])
+        self.assertEqual(info["metadata"]["group"],"Human Only")
+        self.assertEqual(info["metadata"]["seed"],0)
+        self.assertEqual(info["config"]["max_tokens"],1024)
+        self.assertNotIn("private-", str(info))
+        self.assertNotIn("private-",str(self.client.request("GET",self.path+"/logs")))
+        self.assertEqual(self.client.request("GET",self.path+"/files")["files"],[])
+        checkpoint, launch = self.client.request("GET",self.path+"/records")["records"]
+        self.assertEqual(checkpoint["data"],{"path":str(self.root/"checkpoint.pt"),"step":5})
+        self.assertEqual(launch["data"]["branch"],"dev")
+        self.assertEqual(launch["data"]["commit"],"abc123")
+        self.assertTrue(launch["data"]["dirty"])
+        self.assertIn("model.py", launch["data"]["command"])
+        self.assertIn("max_tokens 1024", launch["data"]["command"])
+        self.assertIn("python_packages",launch["data"])
+        self.assertNotIn("private-",str(launch))
+        with runatlas.init(run_id="trial",resume=True,capture_command=False,
+                           capture_dependencies=False,gpu_interval=0,console=False):
+            pass
+        snapshot, _, original = self.client.request("GET",self.path+"/records")["records"]
+        self.assertNotIn("command",snapshot["data"])
+        self.assertNotIn("python_packages",snapshot["data"])
+        self.assertEqual(original,launch)
+
+    def test_step_media_offline_snapshots_and_validation(self):
+        video = self.root/"clip.webm"
+        video.write_bytes(b"\x1aE\xdf\xa3test")
+        with runatlas.init(run_id="trial", mode="offline", capture_environment=False,console=False) as run:
+            run.log({"loss": 1}, step=4)
+            runatlas.log_video("sim",video)
+            video.unlink()
+            runatlas.log_image("hand/front",b"\x89PNG\r\n\x1a\nframe",step=10)
+            with self.assertRaises(ValueError):
+                run.log_image("../other",b"\x89PNG\r\n\x1a\n")
+            with self.assertRaises(ValueError):
+                run.log_image("bad",b"<svg></svg>")
+            with self.assertRaises(ValueError):
+                run.log_video("sim",b"\x1aE\xdf\xa3",step=-1)
+            with self.assertRaises(ValueError):
+                run.log({"epoch":3},epoch=4)
+            self.assertEqual(run.last_step,4)
+        run.sync()
+        files = self.client.request("GET",self.path+"/files")["files"]
+        self.assertEqual([f["path"] for f in files],["media/image/hand/front/10.png","media/video/sim/4.webm"])
+        self.assertEqual(files[1]["sha256"],hashlib.sha256(b"\x1aE\xdf\xa3test").hexdigest())
+        self.assertEqual(self.client.request("GET",self.path+"/records")["records"],[])
+
+    def test_checkpoint_idempotence(self):
+        with runatlas.init(run_id="trial",capture_environment=False,console=False):
+            for _ in range(2):
+                self.client.request("POST", self.path+"/checkpoint",{"path":"C:/model.pt","step":3},event="unique")
+        self.assertEqual(len(self.client.request("GET",self.path+"/records")["records"]),1)
+
+    def test_provenance_does_not_record_inline_code_or_package_sources(self):
+        from runatlas.system.provenance import command, packages
+        self.assertNotIn("private",command(["python","-c","private()"]))
+        folder = self.root / "conda-meta"
+        folder.mkdir()
+        (folder/"sample.json").write_text('{"name":"abc","version":"2","build":"cuda0","url":"private"}')
+        (folder/"broken.json").write_text('not json')
+        with patch.object(sys,"prefix",str(self.root)):
+            self.assertEqual(packages()["conda_packages"],["abc=2=cuda0"])

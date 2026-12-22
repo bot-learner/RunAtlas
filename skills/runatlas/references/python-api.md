@@ -1,6 +1,6 @@
 # RunAtlas Python API
 
-适用于 RunAtlas 0.8.4。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
+以下接口对应 RunAtlas `dev` 源码。新接口需要配套开发版 SDK 和服务端。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
 
 [创建实验](#创建实验) · [记录数据](#记录数据) · [状态与续训](#状态与续训) · [离线补传](#离线补传) · [查询已有实验](#查询已有实验)
 
@@ -14,7 +14,8 @@ runatlas.init(
     config=None, tags=None, notes="", run_id=None, resume=False,
     url=None, token=None, timeout=10, console=True,
     metadata=None, capture_environment=True, imported=False,
-    gpu_interval=None, mode=None, panels=None,
+    gpu_interval=None, mode=None, panels=None, group=None, seed=None,
+    capture_dependencies=True, capture_command=True, redact_keys=(),
 )
 ```
 
@@ -26,6 +27,9 @@ runatlas.init(
 | `url`、`token`、`timeout` | 看板根地址、访问密钥、单次请求超时秒数。显式值优先，其次是 `RUNATLAS_URL`、`RUNATLAS_TOKEN`，再使用已保存的登录。默认地址为 `http://127.0.0.1:5093`。地址改变时不会自动带上原地址保存的密钥。 |
 | `console` | 默认开启。将 Python 进程的 stdout 和 stderr 同步到最近打开的普通实验。输出可能含敏感信息时用 `console=False`。嵌套时关闭内层采集也会暂停外层采集。 |
 | `capture_environment`、`metadata` | 默认采集系统信息，可用字典覆盖，关闭自动采集后仍可显式传入。字段见下文。 |
+| `group`、`seed` | 实验组名和整数随机种子。只记录实际用到的种子，SDK 不修改训练框架的随机状态。 |
+| `capture_dependencies`、`capture_command` | 默认记录当前解释器的已安装包名和版本、环境内的 Conda 包，以及过滤后的进程启动参数。可分别设为 `False`。关闭 `capture_environment` 时一并关闭。 |
+| `redact_keys` | 额外隐藏的字段名，比如 `("dataset_password", "patient_id")`。应用于命令行、嵌套配置和常见日志键值对，按字段名后缀匹配，忽略大小写。 |
 | `gpu_interval` | 采样间隔秒数，优先于 `RUNATLAS_GPU_INTERVAL`，默认 5 秒，0 关闭。关闭环境采集也会关闭自动 GPU 采样。 |
 | `mode` | `auto`、`offline` 或 `online`。省略时取 `RUNATLAS_MODE`，默认 `auto`。 |
 | `panels` | 可选的面板标题到有序指标列表的映射。每组 1–6 个不同的同量纲指标。续写时省略会保留配置，传 `{}` 可清除。 |
@@ -52,13 +56,16 @@ with runatlas.init(project="demo", name="Baseline",
 
 ## 记录数据
 
-以下五个操作也可通过 `runatlas.log`、`runatlas.log_batch`、`runatlas.log_console`、`runatlas.save`、`runatlas.finish` 直接调用，参数与实例方法相同。快捷方式指向当前进程最近一次创建且未关闭的普通实验。未初始化时写入会报错，`runatlas.finish()` 在没有活动实验时可安全调用。
+以下操作也可直接用同名的模块快捷方式，例如 `runatlas.log_image(...)`。快捷方式指向当前进程最近一次创建且未关闭的普通实验。未初始化时写入会报错，`runatlas.finish()` 在没有活动实验时可安全调用。
 
 | 实例方法 | 返回值与行为 |
 | --- | --- |
-| `run.log(metrics, step=None)` | 写入一行指标，返回实验当前最大步号。 |
+| `run.log(metrics, step=None, *, epoch=None)` | 写入一行指标。指定 `epoch` 时一并写入同名标量，可以是小数。返回实验当前最大步号。 |
 | `run.log_batch(rows)` | 一次写入 1–1,000 行，返回当前最大步号。每行必须有 `metrics`，可带 `step`。 |
 | `run.log_console(message, stream="stdout")` | 写入文本，`stream` 可取 `stdout` 或 `stderr`，返回 `None`。无需开启 `console`。 |
+| `run.log_image(key, image, step=None)` | 接受 PNG、JPEG、WebP、GIF 文件路径或编码字节，也可传支持 `save(buffer, format="PNG")` 的图像对象。 |
+| `run.log_video(key, video, step=None)` | 接受 MP4 或 WebM 文件路径或编码字节。请提前编码成浏览器可播放的格式。 |
+| `run.log_checkpoint(path, step=None)` | 记录训练机上的绝对路径和步号。文件内容留在训练机，可用 `run.save` 另行上传。 |
 | `run.save(path, name=None)` | 上传已有的普通文件，默认用文件名，可指定相对路径如 `reports/val.json`。在线返回服务端文件信息，排队时返回含 `queued=True`、`path` 和 `size` 的字典。 |
 | `run.finish(status="finished")` | 关闭采集并上报 `finished`、`failed` 或 `stopped`，返回 `None`。对同一对象重复调用不会重复结束。 |
 
@@ -78,6 +85,27 @@ with runatlas.init(project="vision", name="batch-demo", config={"lr": 0.001}) as
 - 每行 `metrics` 为非空字典，最多 512 项。键为不超过 180 个字符的非空字符串。值必须为有限的 Python `int` 或 `float`。布尔值、张量、NaN 和无穷大会被拒绝。单次 JSON 请求最多 4 MiB。
 - `step` 是满足 `0 <= step < 2**53` 的整数。省略时从 0 开始，每次用当前最大步号加 1。重复写入同一步同一指标会覆盖原值，不同指标可分开提交。
 - `run.monitor_gpu(interval=None)` 可手动尝试启动采样，已启动时不会重复创建采集器。默认只在 `RANK` 缺省或为 `0` 且有可用采集器时运行，采样不改变 `step`。详见 [平台支持](usage.md#采集端的系统适配)。
+
+## 多种子实验、横坐标和媒体
+
+下面的示例假定训练已经生成对应的图片和视频。每个种子各初始化一条 Run，并传入真实使用的种子。不同方法用不同组名。
+
+```python
+import runatlas
+
+with runatlas.init(project="glove2dex", name="human-7", group="Human Only",
+                   seed=7, redact_keys=("participant_id",)) as run:
+    for step, epoch, frames, loss in [(0, 0, 0, 1.2), (1000, 0.5, 32000, 0.32)]:
+        run.log({"train/loss": loss, "frames": frames}, step=step, epoch=epoch)
+        run.log_image("reconstruction", f"renders/{step}.png", step=step)
+        run.log_video("simulation", f"videos/{step}.mp4", step=step)
+    run.log_checkpoint("checkpoints/best.pt", step=1000)
+```
+
+- 横轴可选 Epoch 或任意原始数值指标，如 `frames`。批量写入时将 `epoch` 放入每行的 `metrics` 字典。原始 Step 保持不变。
+- 媒体和检查点默认使用当前最大指标步号，无指标时取 0，均不推进下一次标量步号。媒体的 `key` 支持 `hand/front` 这样的相对路径。媒体文件按 `media/{image|video}/{key}/{step}.{ext}` 保存，上传结果与 `save` 一致，支持离线快照。
+- 在项目的 Statistics 比较不同组，在单个实验的 Media 拖动步号，在 Overview 查看启动记录。详见[分组和统计方法](usage.md#多随机种子统计)。
+- SDK 会在写入离线队列或发送前尽力隐藏密码、令牌、API 密钥和带认证信息的 URL。无法识别任意位置的私密文本。不要把秘密作为位置参数、媒体文件名或内容传入。对敏感任务建议同时关闭 `capture_command` 和 `console`。需要隐藏机器路径时关闭 `capture_environment` 并跳过 `log_checkpoint`。
 
 ## 状态与续训
 

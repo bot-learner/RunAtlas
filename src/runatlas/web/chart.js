@@ -376,8 +376,8 @@ function zoomRect(frame, start, end) {
   const top = vertical ? Math.min(start.y, end.y) : frame.top;
   const bottom = vertical ? Math.max(start.y, end.y) : frame.bottom;
   // Steps are integers. Include both edge steps even for a very narrow selection.
-  const xMin = Math.max(frame.view.xMin, Math.floor(frame.fromX(left)));
-  const xMax = Math.min(frame.view.xMax, Math.ceil(frame.fromX(right)));
+  const xMin = Math.max(frame.view.xMin, frame.continuousX ? frame.fromX(left) : Math.floor(frame.fromX(left)));
+  const xMax = Math.min(frame.view.xMax, frame.continuousX ? frame.fromX(right) : Math.ceil(frame.fromX(right)));
   const yMin = bottom === frame.bottom ? frame.view.yMin : frame.fromY(bottom);
   const yMax = top === frame.top ? frame.view.yMax : frame.fromY(top);
   if (!(xMax > xMin && yMax > yMin)) return null;
@@ -539,9 +539,10 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
   let frame, pointer, drag = null, zoom = initialZoom, animation = 0;
   let hover = "", onScreen = false;
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
-  let measured = false;
+  let measured = false, continuousX = false;
   function measure() {
     if (measured) return;
+    continuousX = series.some(line => line.continuousX);
     layers = traceOrder(series);
     xMin = yMin = Infinity;
     xMax = yMax = -Infinity;
@@ -551,6 +552,10 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       const {low,high,rawLow,rawHigh,first,last} = extent;
       xMin = Math.min(xMin,first);
       xMax = Math.max(xMax,last);
+      if (line.band) for (const [,lo,hi] of line.band) {
+        yMin = Math.min(yMin,lo);
+        yMax = Math.max(yMax,hi);
+      }
       yMin = Math.min(yMin,low,line.original ? rawLow : low);
       yMax = Math.max(yMax,high,line.original ? rawHigh : high);
     }
@@ -581,7 +586,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
   function layout() {
     measure();
     // Keep narrow panels from rounding the data range out to a few very large intervals.
-    const xs = scale(xMin, xMax, Math.max(6, tickCount()), true), ys = scale(yMin, yMax, 5);
+    const xs = scale(xMin, xMax, Math.max(6, tickCount()), !continuousX), ys = scale(yMin, yMax, 5);
     const [x0,x1] = axisLimits(xs, axes.xMin, axes.xMax);
     const [y0,y1] = axisLimits(ys, axes.yMin, axes.yMax);
     const domain = zoom || {xMin:x0, xMax:x1, yMin:y0, yMax:y1};
@@ -638,7 +643,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       overlay.clearRect(0, 0, w, h);
       if (hide && !tooltip.hidden) tooltip.hidden = true;
     };
-    frame = {view, left, right, top, bottom, px, py, fromX, fromY, overlay, clear, focus};
+    frame = {continuousX, view, left, right, top, bottom, px, py, fromX, fromY, overlay, clear, focus};
     const styles = getComputedStyle(box);
     const ticks = zoomScale(y0, y1, 5);
     const columns = Math.ceil((right - left) * base.width / w);
@@ -737,7 +742,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
         ctx.fillText(tickText(value,y0,y1), left - 9, y);
       }
       ctx.textAlign = "center";
-      for (const value of zoomScale(x0, x1, tickCount(), true)) {
+      for (const value of zoomScale(x0, x1, tickCount(), !continuousX)) {
         const x = Math.round(px(value)) + .5;
         const label = tickText(value,x0,x1);
         const pad = ctx.measureText(label).width / 2 + 1;
@@ -746,6 +751,20 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       // Clip segments at the border instead of dropping out-of-range Y samples.
       ctx.save();
       ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+      for (const line of layers) {
+        if (!visible(line) || !line.band?.length) continue;
+        ctx.save();
+        ctx.globalAlpha = .17;
+        ctx.fillStyle = curveColor(line.color,theme);
+        ctx.beginPath();
+        for (const [x,lo] of line.band) ctx.lineTo(px(x),py(lo));
+        for (let i=line.band.length-1; i>=0; i--) {
+          const [x,,hi] = line.band[i];
+          ctx.lineTo(px(x),py(hi));
+        }
+        ctx.fill();
+        ctx.restore();
+      }
       for (const line of layers) if (visible(line) && line.original) plot(ctx,line,"value",true,theme);
       for (const line of layers) if (visible(line)) plot(ctx,line,"avg",false,theme);
       ctx.restore();

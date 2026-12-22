@@ -8,7 +8,7 @@ const ui = createContext({
   getComputedStyle:()=>({getPropertyValue:()=>"#fff"}),
   document:{createElement:()=>({getContext:()=>({measureText:s=>({width:s.length*8})})})}
 });
-for (const file of ["chart","chart-export"]) {
+for (const file of ["axes","chart","chart-export"]) {
   runInContext(readFileSync(new URL("../src/runatlas/web/"+file+".js",import.meta.url),"utf8"),ui);
 }
 

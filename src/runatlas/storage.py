@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS runs(
     created REAL NOT NULL, updated REAL NOT NULL, last_step INTEGER NOT NULL DEFAULT -1,
     revision INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS run_records(
+    id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, stamp REAL NOT NULL, payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS records_by_run ON run_records(run,id);
 CREATE TABLE IF NOT EXISTS sdk_deliveries(
     run TEXT REFERENCES runs(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     event TEXT NOT NULL, kind TEXT NOT NULL, file_id TEXT, PRIMARY KEY(run,event)
@@ -61,7 +66,8 @@ CREATE VIEW IF NOT EXISTS active_runs AS
     SELECT * FROM runs WHERE id NOT IN (SELECT run FROM run_trash);
 CREATE TABLE IF NOT EXISTS pending_unlinks(file_id TEXT PRIMARY KEY);
 """
-RUNS = ("SELECT r.*,d.metadata,d.pinned_at FROM active_runs r "
+RUNS = ("SELECT r.*,d.metadata,d.pinned_at, "
+        "(SELECT max(id) FROM run_records WHERE run=r.id) AS record_id FROM active_runs r "
         "LEFT JOIN run_details d ON d.run=r.id")
 PIN_COUNT = "SELECT count(pinned_at) FROM run_details d JOIN active_runs r ON r.id=d.run"
 
@@ -145,6 +151,11 @@ def checked_metadata(data, imported=False):
         if key in {"author", "hostname", "os", "python_version", "gpu_type", "cpu_type",
                    "python_executable", "program", "driver_version", "memory_label", "source_note", "gpu_error"}:
             clean_text(value, 512)
+        elif key == "group":
+            clean_text(value, 180)
+        elif key == "seed":
+            if type(value) is not int or abs(value) >= 2**53:
+                raise ValueError("Invalid seed")
         elif key == "panels":
             checked_panels(value)
         elif key in {"cpu_count", "gpu_count", "memory_bytes"}:
@@ -194,6 +205,8 @@ def prepare_start(data):
     meta = checked_metadata(data.get("metadata", {}), imported).copy()
     if "gpu_error" in data:
         meta["gpu_error"] = clean_text(data["gpu_error"], 512)
+    if "launch" in data and not isinstance(data["launch"], dict):
+        raise ValueError("Invalid launch snapshot")
     config = json.dumps(config, allow_nan=False, ensure_ascii=False)
     if len(config) > 128000:
         raise ValueError("Config is too long")
@@ -346,6 +359,17 @@ class Store:
         with self.connection(project) as conn:
             return [decode(row) for row in conn.execute(RUNS + " ORDER BY r.created DESC,r.id")]
 
+    def metric_keys(self, project):
+        """List available axes and metrics without transferring time series."""
+        with self.connection(project) as conn:
+            keys = {}
+            for run, metric in conn.execute("""
+                SELECT DISTINCT p.run,p.metric FROM points p
+                JOIN active_runs r ON r.id=p.run ORDER BY p.run,p.metric
+            """):
+                keys.setdefault(run, []).append(metric)
+            return keys
+
     def trash(self, project):
         with self.connection(project) as conn:
             now = time.time()
@@ -402,7 +426,7 @@ class Store:
                     meta = {**prior, **meta, "source": "import"}
                     checked_metadata({k:v for k,v in meta.items() if k != "source"}, True)
                 else:
-                    for key in ("gpu_error", "panels"):
+                    for key in ("gpu_error", "panels", "group", "seed"):
                         if key in meta:
                             prior[key] = meta[key]
                     meta = prior
@@ -418,9 +442,33 @@ class Store:
                     meta.update(source="sdk", started_at=now, tracked_seconds=0)
             session_clock(meta, "running", now)
             set_metadata(conn, run, meta)
+            if "launch" in data:
+                conn.execute("INSERT INTO run_records(run,kind,stamp,payload) VALUES(?,?,?,?)",
+                             (run, "launch", now, json.dumps(data["launch"], allow_nan=False)))
             conn.execute("""INSERT OR IGNORE INTO project_info(singleton,name,created)
                             SELECT 1,?,min(created) FROM runs""", (project,))
             return get_run(conn, run)
+
+    def checkpoint(self, project, run, data, *, event=None, timestamp=None):
+        step = data.get("step")
+        if type(step) is not int or not 0 <= step < 2**53:
+            raise ValueError("Invalid checkpoint step")
+        entry = {"path": clean_text(data.get("path"), 4096), "step": step}
+        with self.connection(project) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            get_run(conn, run)
+            if not delivered(conn, run, event, "checkpoint"):
+                now = time.time() if timestamp is None else timestamp
+                conn.execute("INSERT INTO run_records(run,kind,stamp,payload) VALUES(?,?,?,?)",
+                             (run, "checkpoint", now, json.dumps(entry)))
+                conn.execute("UPDATE runs SET revision=revision+1,updated=? WHERE id=?", (now, run))
+        return entry
+
+    def records(self, project, run):
+        with self.connection(project) as conn:
+            get_run(conn, run)
+            rows = conn.execute("SELECT kind,stamp,payload FROM run_records WHERE run=? ORDER BY id DESC", (run,))
+            return {"records": [{"kind": row[0], "time": row[1], "data": json.loads(row[2])} for row in rows]}
 
     def append_gpu(self, project, run, data, *, event=None):
         # Keep hardware samples off the optimizer clock and its revision counter.

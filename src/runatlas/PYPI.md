@@ -1,4 +1,4 @@
-# RunAtlas
+# RunAtlas 0.9 Preview 1
 
 [View RunAtlas on GitHub](https://github.com/bot-learner/RunAtlas)
 
@@ -13,8 +13,10 @@ them locally without Docker or a cloud account.
 
 ## Try the dashboard
 
+Install the preview on both the dashboard server and the training machine. For the stable version, use `python -m pip install runatlas`.
+
 ```bash
-python -m pip install runatlas
+python -m pip install runatlas==0.9.0b1
 runatlas serve --background
 runatlas demo --steps 20
 ```
@@ -45,8 +47,12 @@ messages in **Logs**. The context manager finishes the run when the block exits.
 
 ## Explore your experiments
 
+- **Compare seeds.** Set `group` and `seed` in `runatlas.init()`. In Statistics, compare means, standard deviations and 95% confidence intervals, then export a LaTeX table.
+- **Change the X axis.** Plot by step, epoch or a logged metric such as frames processed.
+- **Review media.** Use `run.log_image()` and `run.log_video()` to browse model outputs by step.
+- **Inspect run history.** Review the Git revision, launch command and Python environment. Use `run.log_checkpoint()` to record a local path without uploading the weights.
 - **Compare runs.** Pin a baseline, highlight a run across charts, and drag a panel edge to make room for a closer look.
-- **Overlay metrics.** Pass `panels={"Loss": ["train/loss", "val/loss"]}` to `runatlas.init()` to share a Y axis. Colors identify runs and stroke patterns distinguish metrics. [See the Python example](https://github.com/bot-learner/RunAtlas/blob/v0.8.4/examples/multi_metric.py).
+- **Overlay metrics.** Pass `panels={"Loss": ["train/loss", "val/loss"]}` to `runatlas.init()` to share a Y axis. Colors identify runs and stroke patterns distinguish metrics. [See the Python example](https://github.com/bot-learner/RunAtlas/blob/v0.9.0b1/examples/multi_metric.py).
 - **Inspect curves.** Zoom into a range and adjust smoothing or axis limits for each panel.
 - **Monitor GPUs.** Track NVIDIA utilization, memory, temperature, and power when `nvidia-smi` is available.
 - **Keep results together.** Save files alongside metrics and logs. The SDK can cache updates offline and sync them when the connection returns.

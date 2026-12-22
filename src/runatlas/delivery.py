@@ -48,6 +48,8 @@ def transmit(client, project, run, kind, data, event, stamp, source=None):
         return client.request("POST", base, data, event=event, timestamp=stamp)
     if kind == "finish":
         return client.request("PATCH", path, data, event=event, timestamp=stamp)
+    if kind == "checkpoint":
+        return client.request("POST", path + "/checkpoint", data, event=event, timestamp=stamp)
     if kind not in ("logs", "log", "gpu"):
         raise ValueError("Unknown RunAtlas operation")
     try:

@@ -38,3 +38,16 @@ export const examples = [
     ]
   }
 ];
+
+// Separate gallery entry for comparing repeated trials of the same method.
+export const seedStudy = {
+  id:"glove2dex", name:"Glove2Dex · Seed study",
+  description:"Synthetic dexterous hand retargeting curves for the Statistics demo.",
+  model:"Hand retargeting", batch:32, gpu:"Virtual GPU", devices:1,
+  trials:["Human Only","Random Feature Swapping"].flatMap((group,method) =>
+    [7,42,103].map(seed => [
+      (method ? "swap-" : "human-")+seed,
+      (method ? "RFS" : "Human Only")+" · Seed "+seed,
+      group+" · simulated data",0.0003,"finished",600,1,{group,seed}
+    ]))
+};

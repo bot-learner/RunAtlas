@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
+from .system.provenance import capture, redact, sanitize
 from .delivery import Unavailable, outbox, transmit
 from .connection import resolve
 from .storage import STATUSES, checked_panels, identifier
@@ -62,7 +63,7 @@ class Client:
         endpoint = f"/api/projects/{identifier(project)}/runs/{identifier(run_id)}/files"
         filename = file_name(name or source.name)
         # Verify the run, credentials and upload limit before sending a large checkpoint.
-        limit = self.request("GET", endpoint)["max_bytes"]
+        limit = self.request("GET", endpoint + "?limit_only=1")["max_bytes"]
         with source.open("rb") as data:
             if os.fstat(data.fileno()).st_size > limit:
                 raise ValueError(f"File exceeds the server upload limit of {limit} bytes")
@@ -71,7 +72,8 @@ class Client:
 
 
 class Run:
-    def __init__(self, client, project, metadata, mode="auto"):
+    def __init__(self, client, project, metadata, mode="auto", redact_keys=()):
+        self.redact_keys = redact_keys
         if mode not in ("auto", "offline", "online"):
             raise ValueError("RunAtlas mode must be auto, offline or online")
         self.pid = os.getpid()
@@ -98,6 +100,9 @@ class Run:
         with self._lock:
             if self.closed and kind != "file":
                 raise RuntimeError("Run already closed")
+            if kind == "logs":
+                for row in data["rows"]:
+                    row["message"] = redact(row["message"], self.redact_keys)
             if self._box is None:
                 return transmit(self.client, self.project, self.id, kind, data, None, None, source)
             return self._box.send(self.client, self.project, self.id, kind, data, mode=self.mode,
@@ -128,7 +133,11 @@ class Run:
         except (RuntimeError, OSError) as exc:
             print(f"[RunAtlas] GPU monitor unavailable: {exc}")
 
-    def log(self, metrics, step=None):
+    def log(self, metrics, step=None, *, epoch=None):
+        if epoch is not None:
+            if "epoch" in metrics and metrics["epoch"] != epoch:
+                raise ValueError("Conflicting epoch values")
+            metrics = {**metrics, "epoch": epoch}
         row = {"metrics": metrics}
         if step is not None:
             row["step"] = step
@@ -147,6 +156,21 @@ class Run:
         if not source.is_file():
             raise ValueError(f"Not a regular file: {source}")
         return self._send("file", {"name":file_name(name or source.name)}, source)
+
+    def log_image(self, key, image, step=None):
+        from .media import upload
+        return upload(self, "image", key, image, step)
+
+    def log_video(self, key, video, step=None):
+        from .media import upload
+        return upload(self, "video", key, video, step)
+
+    def log_checkpoint(self, path, step=None):
+        """Record a path on the trainer. Never read or upload its contents."""
+        from .media import step_number
+        from .storage import clean_text
+        location = clean_text(redact(str(Path(path).expanduser().absolute()), self.redact_keys), 4096)
+        return self._send("checkpoint", {"path": location, "step": step_number(self, step)})
 
     def log_console(self, message, stream="stdout"):
         if stream not in ("stdout", "stderr"):
@@ -204,23 +228,36 @@ class Run:
 def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=None,
          resume=False, url=None, token=None, timeout=10, console=True,
          metadata=None, capture_environment=True, imported=False, gpu_interval=None, mode=None,
-         panels=None):
+         panels=None, group=None, seed=None, capture_dependencies=True, capture_command=True,
+         redact_keys=()):
     """Create a run. Live runs capture Python stdout/stderr and system metadata by default.
 
     Pass console=False for sensitive output, or capture_environment=False to
-    skip system metadata and automatic GPU monitoring. Use e.g.
+    skip system metadata, launch snapshots and automatic GPU monitoring.
+    Set capture_command=False or capture_dependencies=False to omit just
+    those fields. redact_keys adds sensitive argument, config and log names.
+    Use group and seed to compare independent replicas. Use e.g.
     panels={"Loss": ["train/loss", "val/loss"]} for up to six same-unit
     metrics per panel. List order selects line patterns. Colors follow runs.
     """
     if resume and not run_id:
         raise ValueError("resume=True needs run_id")
+    if isinstance(redact_keys, str):
+        redact_keys = (redact_keys,)
+    redact_keys = tuple(redact_keys)
+    if any(not isinstance(key, str) or not key.strip() for key in redact_keys):
+        raise ValueError("redact_keys must contain non-empty names")
     from .environment import collect
     info = collect() if capture_environment and not imported else {}
     if metadata is not None:
         info.update(metadata)
     if panels is not None:
         info["panels"] = checked_panels(panels)
-    data = {"config": {} if config is None else config, "tags": [] if tags is None else tags,
+    if group is not None:
+        info["group"] = group
+    if seed is not None:
+        info["seed"] = seed
+    data = {"config": {} if config is None else sanitize(config, redact_keys), "tags": [] if tags is None else tags,
             "resume": resume, "notes": notes, "metadata": info, "imported": imported}
     # Older servers reject unknown metadata fields but ignore optional start fields.
     if "gpu_error" in info:
@@ -229,9 +266,21 @@ def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=No
         data["name"] = name
     if run_id is not None:
         data["id"] = identifier(run_id)
+    if not imported:
+        data["notes"] = redact(notes, redact_keys) if isinstance(notes, str) else notes
+        data["tags"] = sanitize(data["tags"], redact_keys)
+        if name is not None:
+            data["name"] = redact(name, redact_keys)
+        for key, value in info.items():
+            if isinstance(value, str):
+                info[key] = redact(value, redact_keys)
+        if "gpu_error" in data:
+            data["gpu_error"] = redact(data["gpu_error"], redact_keys)
+        if capture_environment:
+            data["launch"] = capture(capture_dependencies, capture_command, redact_keys)
     # Importers have their own durable JSONL source and offset-based replay.
     mode = "online" if imported else mode or os.getenv("RUNATLAS_MODE", "auto")
-    run = Run(Client(url, token, timeout), project or os.getenv("RUNATLAS_PROJECT", "default"), data, mode)
+    run = Run(Client(url, token, timeout), project or os.getenv("RUNATLAS_PROJECT", "default"), data, mode, redact_keys)
     if capture_environment and not imported:
         run.monitor_gpu(gpu_interval)
     if not imported:

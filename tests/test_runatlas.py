@@ -45,6 +45,17 @@ class DashboardTests(unittest.TestCase):
     def create(self, project="robot", **kw):
         return init(project, url=self.address, token="test-token", **kw)
 
+    def test_analysis_metric_catalog_excludes_deleted_runs_and_other_projects(self):
+        for project, rid in [("robot","a"), ("robot","b"), ("special","other")]:
+            with self.create(project,run_id=rid,capture_environment=False,console=False) as run:
+                run.log({"loss":1},step=1)
+                run.log({"loss":2,"frames":50},step=2)
+        self.client.request("POST","/api/projects/robot/trash",{"runs":["b"]})
+        endpoint = "/api/projects/robot/metric-keys"
+        self.assertEqual(self.client.request("GET",endpoint), {"a":["frames","loss"]})
+        self.client.request("POST","/api/projects/robot/restore",{"runs":["b"]})
+        self.assertEqual(self.client.request("GET",endpoint), {"a":["frames","loss"],"b":["frames","loss"]})
+
     def test_shared_axis_panels(self):
         panels = {"Loss": ["train/loss", "val/loss"], "Hands": list("abcdef")}
         with self.create(panels=panels, capture_environment=False) as run:

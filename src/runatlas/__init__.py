@@ -1,11 +1,11 @@
 """RunAtlas experiment tracking. Call init once before using the module shortcuts."""
-__version__ = "0.8.4"
+__version__ = "0.9.0b1"
 
 from .client import Client, Run, current_run, init
 from .delivery import outbox
 
 __all__ = ["Client", "Run", "init", "current_run", "run", "log", "log_batch",
-           "log_console", "save", "finish", "sync"]
+           "log_console", "log_image", "log_video", "log_checkpoint", "save", "finish", "sync"]
 
 
 def __getattr__(name):
@@ -21,9 +21,21 @@ def _active_run():
     return active
 
 
-def log(metrics, step=None):
+def log(metrics, step=None, *, epoch=None):
     """Log scalar metrics to the latest open SDK run in this process."""
-    return _active_run().log(metrics, step)
+    return _active_run().log(metrics, step, epoch=epoch)
+
+
+def log_image(key, image, step=None):
+    return _active_run().log_image(key, image, step)
+
+
+def log_video(key, video, step=None):
+    return _active_run().log_video(key, video, step)
+
+
+def log_checkpoint(path, step=None):
+    return _active_run().log_checkpoint(path, step)
 
 
 def log_batch(rows):

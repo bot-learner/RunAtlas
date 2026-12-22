@@ -1,4 +1,4 @@
-import {examples} from "./datasets.js";
+import {examples as gallery, seedStudy} from "./datasets.js";
 import {simulateRun, metricsFor, deviceHistory, logRows} from "./simulation.js";
 import {csv, zip} from "./downloads.js";
 
@@ -57,6 +57,7 @@ function storageReport(runs) {
 // Store only the visitor's edits. Derive metrics, logs and files from one clock
 // per dashboard refresh, even if requests straddle a wall-clock second.
 export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) {
+  const examples = store.statistics ? [seedStudy] : gallery;
   let now = clock();
   const saved = JSON.parse(store.getItem("examples") || "null") || {
     start:now, projects:examples.map(p => ({id:p.id, name:p.name, description:p.description,
@@ -114,6 +115,9 @@ export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) 
     }
     const all = runsOf(project);
     const runs = all.filter(run => !run.deleted_at);
+    if (action === "metric-keys") {
+      return json(Object.fromEntries(runs.map(run=>[run.id,Object.keys(metricsFor(run).series)])));
+    }
     if (action === "storage") return json(storageReport(all));
     if (action === "trash" && method === "GET") return json({runs:all.filter(r => r.deleted_at)});
     if (method === "POST" && ["trash","restore"].includes(action)) {
@@ -152,6 +156,7 @@ export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) 
     if (tail === "series" && method === "POST") return json({...run, ...metricsFor(run,body?.exclude)});
     if (method !== "GET") throw new Error("Unsupported demo request");
     if (!tail) return json({...run, ...metricsFor(run)});
+    if (tail === "records") return json({records:[]});
     if (tail === "gpu") return json(deviceHistory(run,query));
     if (tail === "logs") {
       const q = (query.get("q") || "").toLowerCase(), stream = query.get("stream");

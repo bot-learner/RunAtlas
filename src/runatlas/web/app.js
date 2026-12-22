@@ -3,6 +3,9 @@
 const $ = id => document.getElementById(id);
 const statusRing = "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 ";
 const paths = {
+  sliders:"M3 6h4m4 0h10M3 18h10m4 0h4M3 12h12m4 0h2M7 4h4v4H7zM15 10h4v4h-4zM13 16h4v4h-4z",
+  stats:"M3 3v18h18M7 16V9m5 7V4m5 12v-5",
+  media:"M3 4h18v16H3zM10 8l6 4-6 4z",
   motion:"M2 6h7M4 12h3M2 18h7M12 6l9 6-9 6z",
   cube:"m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7 5l9 5",
   projects:"M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z",
@@ -104,7 +107,9 @@ const state = {
   panelOrder:[], panelGroups:new Map(), groupOrder:[], panelWidths:new Map()
 };
 const visibleRun = r => runShown(r) && matchesRules(r,state.runFilter);
-const selected = () => state.runs.filter(r => state.focus ? state.focus === r.id : visibleRun(r));
+const selected = () => state.tab === "statistics"
+  ? statisticsRuns(state.runs,getPref("analyses",[]).flatMap(item=>item.runIds))
+  : state.runs.filter(r => state.focus ? state.focus === r.id : visibleRun(r));
 const current = () => selected()[0] || state.runs[0];
 const url = id => "/api/projects/" + state.project + "/runs" + (id ? "/" + id : "");
 const disposers = [];
@@ -155,10 +160,10 @@ function readRoute() {
   const [,project,section,id,tab] = location.hash.split("/");
   if (!project || (project === "projects" && !section)) return {project:"", tab:"projects", id:""};
   if (section === "overview") return {project, tab:"project", id:""};
-  if (section === "runs" && id && ["charts","gpu","overview","logs","files"].includes(tab)) {
+  if (section === "runs" && id && ["charts","gpu","overview","logs","files","media"].includes(tab)) {
     return {project, tab, id};
   }
-  return {project, tab:section === "table" ? "table" : "workspace", id:""};
+  return {project, tab:["statistics","table"].includes(section) ? section : "workspace", id:""};
 }
 let route = readRoute();
 // Keep the entry point in browser history so reloads and run tab switches
@@ -279,6 +284,9 @@ function changeProject(project, runs) {
   state.multiPanels = new Map();
   state.groupedMetrics = new Map();
   state.summary = null;
+  state.launchHistory = null;
+  state.xChoice = getPref("xAxis","step");
+  state.axisMetric = null;
   gpuHistory = null;
   state.colors.clear();
   state.pins = new Set(getPref("pins", []));
@@ -372,8 +380,8 @@ async function refresh(force = false, pinChange = null) {
       state.focus = "";
       state.tab = "workspace";
     }
-    const charts = ["workspace","charts"].includes(state.tab);
-    const excluded = charts ? excludedMetrics() : new Set();
+    const charts = ["workspace","charts","statistics"].includes(state.tab);
+    const excluded = charts && state.tab !== "statistics" ? excludedMetrics() : new Set();
     const missing = charts ? selected().filter(r => needsMetrics(r,excluded)) : [];
     const fresh = await loadMetrics(missing,generation,excluded);
     if (generation !== state.generation) return;
@@ -528,6 +536,11 @@ function seriesFor(key, panel, previous) {
   const combined = state.tab !== "gpu" && state.multiPanels?.get(key);
   const runs = combined ? combined.lines : panelRuns();
   const samplesFor = run => {
+    if (state.axisMetric && state.tab !== "gpu") {
+      const id = combined ? run.runId : run.id;
+      if (!combined && state.groupedMetrics?.get(id)?.has(key)) return;
+      return projectX(panelPoints(id,combined ? run.metric : key),coordinatesFor(id,state.axisMetric));
+    }
     if (combined) return panelPoints(run.runId,run.metric);
     if (state.tab !== "gpu" && state.groupedMetrics?.get(run.id)?.has(key)) return;
     return panelPoints(run.id,key);
@@ -551,7 +564,7 @@ function seriesFor(key, panel, previous) {
       color:combined ? lineColor(run.runId) : panel?.colors.get(run.id) ?? lineColor(run.id),
       startedAt:run.metadata?.started_at, created:run.created,
       mode:opts.mode, original:opts.original, label:smoothingLabel(opts),
-      points, relative, strength:opts.strength, samples, get data() { return samples.data; }});
+      continuousX:!!state.axisMetric && state.tab !== "gpu", points, relative, strength:opts.strength, samples, get data() { return samples.data; }});
   }
   return series;
 }
@@ -666,7 +679,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   plot.append(base, cursor, badge, tip);
   const signal = defer ? metricSignal() : null;
   if (signal) plot.append(signal);
-  const xLabel = el("span","axis-label", tr(gpu ? "gpuElapsed" : $("axis").value));
+  const xLabel = el("span","axis-label", gpu ? tr("gpuElapsed") : xTitle($("axis").value));
   const footer = el("div","row card-footer");
   const smoothing = el("span","smoothing-label");
   function updateLabel() {
@@ -930,7 +943,7 @@ function detail(r) {
   const config = el("section","detail");
   config.append(el("h2","",tr("configTitle")),el("pre","",JSON.stringify(r.config,null,2)));
   const overview = document.createDocumentFragment();
-  overview.append(root,config);
+  overview.append(root,runHistory(r),config);
   return overview;
 }
 function empty(title, desc, guide = false) {
@@ -1081,7 +1094,7 @@ function syncRunPath(project) {
   wide.querySelector("strong").textContent = tab;
   compact.querySelector("a").textContent = project.name;
   compact.querySelector("a").href = "#/" + project.id + "/overview";
-  const key = {table:"backRuns", project:"backProject", projects:"backProjects"}[history.state?.runEntry?.tab];
+  const key = {statistics:"backStatistics", table:"backRuns", project:"backProject", projects:"backProjects"}[history.state?.runEntry?.tab];
   $("back").querySelector("span").textContent = tr(key || "back");
   document.title = tab + " · " + name + " · " + project.name + " · RunAtlas";
 }
@@ -1094,6 +1107,7 @@ function syncHeader() {
   document.body.classList.toggle("project-home", home);
   document.body.classList.toggle("project-view", overview);
   document.body.classList.toggle("workspace-view", state.tab === "workspace");
+  document.body.classList.toggle("statistics-view",state.tab === "statistics");
   const project = state.projects.find(p => p.id === state.project);
   document.title = (project?.name || tr("projects")) + " · " + (globalThis.runatlasDemo?.title || "RunAtlas");
   if ($("guide").open && $("guide").dataset.project !== state.project) $("guide").close();
@@ -1107,7 +1121,7 @@ function syncHeader() {
   $("open-run").hidden = focused || !state.runs.length;
   $("open-export").hidden = !state.runs.length;
   $("open-storage").hidden = !state.runs.length;
-  $("view-title").textContent = state.tab === "table" ? tr("runs") : tr("myWorkspace");
+  $("view-title").textContent = state.tab === "table" ? tr("runs") : state.tab === "statistics" ? tr("statistics") : tr("myWorkspace");
   if (overview) $("project-overview").setAttribute("aria-current","page");
   else $("project-overview").removeAttribute("aria-current");
   for (const item of $("rail").children) {
@@ -1169,6 +1183,7 @@ function refreshGrid(content,layout) {
   const cards = [...content.querySelectorAll(".card")];
   if (!cards.length || !cards.every(root => mountedPanels.get(root)?.updateSeries())) return false;
   if (state.tab === "gpu") updateGpuSummary(content.querySelector(".gpu-summary"),current());
+  else if (state.axisMetric) content.querySelector(".axis-note")?.replaceWith(axisWarning(state.axisMetric));
   syncHeader();
   return true;
 }
@@ -1195,6 +1210,13 @@ function retainPanels(content,groups,replaceKey) {
 
 function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   const content = $("content");
+  // Keep a pending selection intact during a live update.
+  const picker = content.querySelector(".stat-dialog[open]");
+  if (refreshData && state.tab === "statistics" && picker) {
+    picker.dataset.pending = "1";
+    syncHeader();
+    return;
+  }
   const charts = ["workspace","charts"].includes(state.tab);
   const gpu = state.tab === "gpu";
   let keys, layout;
@@ -1203,7 +1225,11 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
       pruneMetrics();
       if (!layoutOnly) rebuildCalculations();
       const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
-      keys = [...state.calculations.keys(), ...metricPanelKeys(metrics)];
+      const choice = state.xChoice || "step";
+      syncAxis($("axis"),metrics,choice);
+      state.axisMetric = choice === "epoch" || choice.startsWith("metric:") ? choice : null;
+      const source = choice === "epoch" ? (metrics.includes("epoch") ? "epoch" : "train/epoch") : choice.slice(7);
+      keys = [...state.calculations.keys(), ...metricPanelKeys(metrics.filter(k=>!state.axisMetric || k!==source))];
     } else keys = gpuPanelKeys();
     // Data updates must not tear down the painted canvases. Rebuild only when
     // the view, available panels or lines have changed.
@@ -1222,9 +1248,11 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   syncHeader();
   if (state.tab === "projects") return renderProjectHub();
   if (state.tab === "project") return renderProjectOverview(content);
+  if (state.tab === "statistics") return showStatistics(content);
   if (!state.runs.length) return empty(tr("firstRun"), tr("firstHelp"), true);
   if (state.tab === "table") return renderTable();
   if (!selected().length) return empty(tr("chooseRuns"), tr("chooseHelp"));
+  if (state.tab === "media") return showMedia(content, url(state.focus));
   if (gpu) return renderGpu(content,keys);
   if (state.tab === "logs") return showLogs(content, url(state.focus));
   if (state.tab === "files") return showFiles(content, url(state.focus));
@@ -1242,6 +1270,7 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   if (!groups.size) {
     if (keys.length && keys.every(key => state.hiddenPanels.has(key))) return hiddenEmpty();
     if (keys.length) return empty(tr("noMetrics"),tr("tryAgain"));
+    if (state.axisMetric && rawKeys().length) return empty(tr("noMetrics"),tr("axisHelp"));
     if (selected().some(r => r.status === "running")) return metricProgress(false);
     return empty(tr("noRecordedMetrics"),tr("checkLogs"));
   }
@@ -1253,6 +1282,7 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
     update();
   };
   const panels = document.createDocumentFragment();
+  if (state.axisMetric) panels.append(axisWarning(state.axisMetric));
   for (const [group, names] of groups) {
     const folded = state.folded.has(group);
     const section = el("section","panel-group");
@@ -1282,6 +1312,10 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   content.replaceChildren(panels);
 }
 updateLanguage(locale);
+// Keep the guide outside the refreshed chart grid so reading it survives live updates.
+const wideStats = matchMedia("(min-width: 1001px)");
+$("stat-guide").open = wideStats.matches;
+wideStats.addEventListener("change",e=>{ $("stat-guide").open = e.matches; });
 // Leave room for the toolbar when focusing a control or revealing a new panel.
 new ResizeObserver(([entry]) => {
   $("content").style.setProperty("--toolbar-height", entry.contentRect.height + "px");
@@ -1318,7 +1352,7 @@ bindProjectControls();
 $("projects").onchange = e => { location.hash = "#/" + e.target.value + (state.tab === "project" ? "/overview" : "/workspace"); };
 $("project-overview").onclick = () => navigate("project");
 $("menu").onclick = $("reveal").onclick = () => {
-  if (state.tab !== "workspace" && !(["project","table"].includes(state.tab) && matchMedia("(max-width: 1000px)").matches)) return navigate("workspace");
+  if (state.tab !== "workspace" && !(["statistics","project","table"].includes(state.tab) && matchMedia("(max-width: 1000px)").matches)) return navigate("workspace");
   document.body.classList.toggle(matchMedia("(max-width: 1000px)").matches ? "open" : "compact");
 };
 $("hide").onclick = $("scrim").onclick = () => {
@@ -1346,6 +1380,12 @@ $("sort").onchange = () => {setPref("sort",$("sort").value); changeRunPage(0);};
 $("columns").onchange = () => { setPref("cols", $("columns").value); render({layoutOnly:true}); };
 $("find-metric").oninput = () => render({layoutOnly:true});
 $("reset-order").onclick = resetLayout;
-$("axis").onchange = () => { state.zoom.clear(); render(); };
+$("axis").onchange = () => {
+  state.xChoice = $("axis").value;
+  setPref("xAxis",state.xChoice);
+  state.zoom.clear();
+  render();
+  refresh(true);
+};
 if (globalThis.runatlasDemo) runatlasDemo.start();
 else startAccounts();

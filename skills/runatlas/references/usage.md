@@ -16,10 +16,10 @@
 Python 包包含网页、服务端和训练 SDK。在你的 Python 环境中从 [PyPI](https://pypi.org/project/runatlas/) 安装即可，无需 Docker 或源码仓库。
 
 ```bash
-python -m pip install runatlas
+python -m pip install runatlas==0.9.0b1
 ```
 
-如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.4-py3-none-any.whl`。
+如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.9.0b1-py3-none-any.whl`。
 
 ### 在本地使用
 
@@ -129,7 +129,7 @@ runatlas status
 no_proxy=127.0.0.1 python -m pip install --upgrade --no-index --find-links http://127.0.0.1:5093/sdk/ runatlas
 ```
 
-第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.4-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
+第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.9.0b1-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
 
 ### 2. 验证第一条曲线
 
@@ -176,7 +176,7 @@ RunAtlas 按**训练进程所在的机器**选择采集方式。用 Mac 打开�
 Windows PowerShell 用户可以从「快速上手」下载安装包，在下载目录执行以下命令。仅在自动查找失败时设置最后一行，路径需按实际安装位置调整。
 
 ```powershell
-python -m pip install --upgrade .\runatlas-0.8.4-py3-none-any.whl
+python -m pip install --upgrade .\runatlas-0.9.0b1-py3-none-any.whl
 runatlas login --url http://127.0.0.1:5093
 runatlas status
 $env:RUNATLAS_NVIDIA_SMI = 'C:\Windows\System32\nvidia-smi.exe'
@@ -439,7 +439,10 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 点击实验名后切换到[概览](../assets/overview.png)，可以查看作者、运行时间、主机、系统、Python、CPU 和 GPU 等信息。下方保留备注、配置和指标摘要。Runs 表格可以横向滚动比较实验。
 
 - **运行时长**从首次启动算到结束，包含中断时间。**累计跟踪时长**按 SDK 每次启动到结束的时间段求和，排除结束到下次续训之间的间隔，包含同一段运行中的等待。进程强制退出且未上报结束时，看板仍会视为运行中。
-- SDK 默认从发起调用的进程采集环境，包括用户名、主机名、Python 可执行文件路径及程序名。GPU 信息来自本机 `nvidia-smi`，按可见设备筛选，表示可见卡数。使用命令行包装其他程序时，Python 信息属于包装器进程。不会收集完整命令行或环境变量列表。
+- SDK 默认从发起调用的进程采集环境，包括用户名、主机名、Python 可执行文件路径及程序名。GPU 信息来自本机 `nvidia-smi`，按可见设备筛选，表示可见卡数。使用命令行包装其他程序时，Python 信息属于包装器进程。开发版还采集进程启动参数，过滤常见凭据，不读取完整环境变量列表。
+- 每次启动与续训在 Overview 的「代码与环境」中各留一份记录。Git 信息来自启动时工作目录所属的仓库，包含 Commit、分支及已跟踪文件是否修改。未跟踪文件、未提交的差异和仓库远程地址不会上传。存在本地改动时，仅凭 Commit 无法还原全部代码。旧实验不会倒推历史环境。
+- Python 包清单来自当前解释器的发行包元数据，可能包含用 Conda 安装的 Python 包。Conda 清单来自该解释器前缀下的 `conda-meta`。两者只记录名称、版本和可用的构建号。可用 `capture_dependencies=False`、`capture_command=False` 单独关闭。启用过滤仍应避免传入秘密，详见 [Python 示例](python-api.md#多种子实验横坐标和媒体)。
+- `run.log_checkpoint(path, step=...)` 记录本地位置，便于回到原训练机查找文件。看板不会读取该位置。
 - 可以通过 `runatlas.init(..., capture_environment=False)` 关闭环境采集。使用 `metadata={"author":"alice","gpu_count":4}` 覆盖自动采集值。没有记录的字段显示为 `—`。
 - 历史 JSONL 不会自动使用导入机器的配置或耗时。导入单个日志时可以传入 `--metadata ./run-info.json`，字段可省略。时间戳使用 Unix 秒，`tracked_seconds` 也以秒为单位。
 
@@ -510,7 +513,7 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 - 对比多个实验时，图例按面板宽度居中排列，最多显示两行。点击「+N」可查看全部曲线的完整名称和最新值，选中一条可单独设置平滑。收起的图例不影响曲线绘制或导出。鼠标移到图中可对比指定位置的数值。
 - 多个实验的曲线重叠时，开始时间越晚的实验显示在越上层。缺少开始时间时使用创建时间。置顶和列表排序不改变图层。悬停高亮会临时将对应曲线放到最上层，移开后恢复。导出图片沿用默认图层顺序。
 - 预设曲线颜色会随主题自动调整。浅色背景配较深的线，灰黑色背景配较浅的线。图例、色点和框选标记同步切换。自定义颜色在两种主题中保持相同的色值。旧版保存的色值如果与某个旧预设完全一致，按该预设处理。
-- [项目导航](../assets/project-tabs.png)显示 Project、Workspace 和 Runs。点击 Project 或顶部项目名旁的立方体打开项目概览。点击某条实验名称后，左栏切换为[单条实验导航](../assets/run-path.png)，可在 Overview、Charts、GPU、Logs、Files 之间切换。左上角路径显示项目、实验和当前页面。手机上项目导航在左上角菜单内，单条实验导航横排在顶栏下方。
+- [项目导航](../assets/project-tabs.png)显示 Project、Workspace、Runs 和 Statistics。点击 Project 或顶部项目名旁的立方体打开项目概览。点击某条实验名称后，左栏切换为[单条实验导航](../assets/run-path.png)，可在 Overview、Charts、GPU、Logs、Files、Media 之间切换。左上角路径显示项目、实验和当前页面。手机上项目导航在左上角菜单内，单条实验导航横排在顶栏下方。
 - 实验名旁的返回按钮写明目的地。从工作区、实验列表、项目概览或项目首页打开实验后，切换标签页或切换实验都保留最初的来源。直接打开分享链接时，默认返回当前项目的工作区。
 - 左侧 Runs 列表和实验表格都在名称右侧单列显示状态，备注保留在名称下方。蓝色表示运行中，绿色表示已完成，红色表示失败，灰色表示已停止。状态随看板刷新，也可按状态筛选。
 - 图表按指标名前缀自动分组，支持折叠、搜索、固定面板和调整列数。
@@ -521,6 +524,25 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 - 横轴可用原始 Step，或让每条曲线从其首个数据点对齐。默认关闭平滑。曲线过密时，画布按像素列保留首尾点、最高点和最低点。框选放大后会按新范围重新绘制，悬停读数和导出仍使用完整采样点。
 - 悬停时按曲线颜色分行显示横轴步数、曲线数值和完整实验名，最靠近鼠标的一行带底色。各条曲线使用各自最近的采样点，按住 Alt 移动鼠标可看原始值。拖动选区放大，双击复位。可以复制地址栏链接，直接打开当前实验的对应页面。Overview 可以查看配置、最新指标、保存备注和导出原始 CSV。
 - 目前提供按实验管理文件的功能，未实现跨项目的模型注册、Artifact 依赖图、Sweeps 或跨账号共享项目。
+
+### 自定义横坐标
+
+在工作区或单条实验的「横轴」中选择 Step、相对步数、Epoch 或任一原始数值指标。Epoch 优先读取 `epoch`，缺少时读取 `train/epoch`。每条实验按自己的 Step 匹配最近已记录的横坐标，第一条横坐标记录之前的点不显示。相同横坐标保留最后一个值，按横坐标递增绘制。横坐标不单调的任务建议保留 Step。原始曲线数据与 CSV 仍按 Step 保存。
+
+### 时序媒体
+
+打开单个实验的 Media，每个名称对应独立的图片或视频面板。滑块按已有步号依次切换，首次显示最新一条。同一名称和步号多次上传时显示最近上传的版本，历史版本仍可通过 Files 获取。单个媒体超过 64 MiB 时点击「加载媒体」才会读取。浏览器会先接收完整文件，再用自身的解码能力播放视频。点击 [SDK 示例](python-api.md#多种子实验横坐标和媒体) 查看数据格式。
+
+### 多随机种子统计
+
+1. 打开项目的 Statistics 页面，点击「添加分析」。在同一窗口内勾选要对比的 Runs，选择一个指标、横轴和阴影范围，然后点击「添加分析」生成图表和最终指标表。
+2. 可以搜索实验或按状态筛选。「全选」仅影响当前搜索结果，「全部清除」会取消所有选择。只分析完成的实验时，先清空选择，再筛选 finished 并全选。指标列表来自所选实验。可选的阴影有标准差、95% 置信区间，也可只显示均值。
+3. 再次点击「添加分析」可创建独立的对比图。每项分析单独保存当时选中的 Run、分组、指标、横轴和阴影，之后新增的 Run 不会自动加入。配置保存在当前浏览器，按账号、项目隔离，独立于 Workspace。演示页仅在当前标签页保留配置。
+4. 点击「编辑分析」可修改或移除这一项，原始实验不受影响。点击结果表右上角的「导出 LaTeX」可下载当前分析的统计表。
+
+**实验分组**优先读取 SDK 的 `group`、`seed`，也识别配置中的同名字段。手动分组时，先勾选同一组的 Run，展开「实验分组」，输入组名并点击「加入组」。最后勾选所有想对比的 Run，再保存分析。手动分组仅在当前分析中生效。
+
+**统计方法**按组统计，未分组的实验单独展示。同组同种子只保留创建时间最新的一条，缺少种子时每条实验单独计数。未记录该指标的实验会提示并排除。均值只取其余成员共同记录的横坐标，不对缺测数据插值。表格使用每个实验按 Step 排序的最后一次有效记录。请核对末步范围与样本数，中断、失败和运行中的实验也可能有末值。置信区间假定每组内种子独立，按每个横坐标分别计算。
 
 ### Runs 分页与筛选
 
@@ -609,6 +631,9 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 | POST | `/api/projects/{project}/runs/{id}/log` | 发送 `{"step":1,"metrics":{"train/loss":0.4}}`，或用 `{"rows":[...]}` 批量发送 |
 | GET / POST | `/api/projects/{project}/runs/{id}/gpu` | 按 Unix 秒查询，可用 `?after=1797700000` 仅取后续读数。写入示例为 `{"samples":[[1797700001,{"0":{"temperature_c":52,"utilization_pct":90}}]]}`，每次最多 120 组，同一秒重复提交保留首次读数 |
 | GET / PATCH | `/api/projects/{project}/runs/{id}` | 读取元数据及全部曲线，或修改 `name`、`notes`、`status`。单独发送 `{"pinned":true}` 置顶，传 `false` 取消。历史导入可单独发送 `{"metadata":{...}}` 补录原始信息 |
+| GET | `/api/projects/{project}/metric-keys` | 查询各实验已记录的指标名称，排除回收站中的实验 |
+| GET | `/api/projects/{project}/runs/{id}/records` | 倒序读取启动快照和本地检查点路径 |
+| POST | `/api/projects/{project}/runs/{id}/checkpoint` | 写入路径和步号，例如 `{"path":"/training/model.pt","step":500}` |
 | GET | `/api/projects/{project}/runs/{id}/metrics.csv` | 下载原始标量数据 |
 | POST | `/api/projects/{project}/export` | 按实验 ID 导出原始指标，示例请求体为 `{"runs":["trial1","trial2"],"format":"csv"}`，格式可选 `csv` 或 `zip` |
 | GET / POST | `/api/projects/{project}/runs/{id}/logs` | 使用 `q`、`stream`、`before`、`limit` 查询，发送 `{"stream":"stdout","message":"epoch 1"}` 写入 |

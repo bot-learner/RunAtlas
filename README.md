@@ -28,12 +28,14 @@
 
 ## Quick start
 
+**0.9 Preview 1** adds multi-seed statistics, custom X axes, media timelines and run history. Install the preview on both the dashboard server and the training machine. For the stable version, use `python -m pip install runatlas`.
+
 **Python 3.10+ · Zero third-party runtime dependencies · [MIT license](LICENSE)**
 
 Both the Python SDK and the dashboard server use only the standard library. Install [RunAtlas from PyPI](https://pypi.org/project/runatlas/) without changing your training dependencies. No Docker or cloud account required.
 
 ```bash
-python -m pip install runatlas
+python -m pip install runatlas==0.9.0b1
 runatlas serve --background
 ```
 
@@ -76,7 +78,7 @@ Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the 
 The skill is included in the source repository and deployment ZIP. If you installed RunAtlas with pip, get the skill files first.
 
 ```bash
-git clone https://github.com/bot-learner/RunAtlas.git
+git clone --branch v0.9.0b1 https://github.com/bot-learner/RunAtlas.git
 cd RunAtlas
 ```
 

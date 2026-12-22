@@ -147,6 +147,8 @@ function requiredInputs() {
 
 function excludedMetrics() {
   const needed = requiredInputs();
+  if (state.xChoice === "epoch") { needed.add("epoch"); needed.add("train/epoch"); }
+  if (state.xChoice?.startsWith("metric:")) needed.add(state.xChoice.slice(7));
   for (const run of state.runs ?? []) {
     for (const metrics of Object.values(run.metadata?.panels ?? {})) {
       for (const key of metrics) needed.add(key);
@@ -274,14 +276,15 @@ function editCalculation(key) {
     const runs = selected(), series = [];
     let points = 0;
     for (const run of runs) {
-      const raw = calculatePoints(parsed,inputs,source => panelPoints(run.id,source));
+      let raw = calculatePoints(parsed,inputs,source => panelPoints(run.id,source));
+      if (state.axisMetric) raw = projectX(raw,coordinatesFor(run.id,state.axisMetric));
       if (!raw.length) continue;
       points += raw.length;
       const relative = $("axis").value === "relative";
       const samples = traceData(raw,"raw",0,relative);
       series.push({id:run.id,name:run.name,color:state.colors.get(run.id),mode:"raw",original:false,
         startedAt:run.metadata?.started_at,created:run.created,
-        label:tr("raw"),points:raw,relative,samples,get data() { return samples.data; }});
+        label:tr("raw"),continuousX:!!state.axisMetric,points:raw,relative,samples,get data() { return samples.data; }});
     }
     if (!series.length) {
       error.textContent = tr("noOverlap");

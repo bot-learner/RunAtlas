@@ -101,7 +101,7 @@ function installCommand(origin) {
   const {hostname} = new URL(origin);
   const local = ["localhost","127.0.0.1","[::1]"].includes(hostname);
   const prefix = local ? "no_proxy=" + hostname.replace(/[\[\]]/g,"") + " " : "";
-  return prefix + "python -m pip install --upgrade --no-index --find-links " + origin + "/sdk/ runatlas";
+  return prefix + "python -m pip install --upgrade --pre --no-index --find-links " + origin + "/sdk/ runatlas";
 }
 
 function openGuide(step = 0) {
