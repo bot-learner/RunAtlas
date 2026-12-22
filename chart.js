@@ -1,5 +1,21 @@
 "use strict";
 
+// One ordered vocabulary for plots, legends, tooltips and downloaded figures.
+const metricDashes = [[], [10,5], [2,4], [10,4,2,4], [4,3], [12,3,2,3,2,3]];
+function styleLineSample(node, style) {
+  if (node.dataset.stroke === String(style)) return;
+  node.dataset.stroke = style;
+  node.style.width = "34px";
+  const dash = metricDashes[style];
+  let offset = 0;
+  const stops = dash.map((length,i) => {
+    const start = offset;
+    offset += length;
+    return (i % 2 ? "transparent" : "black") + " " + start + "px " + offset + "px";
+  });
+  node.style.maskImage = dash.length ? "repeating-linear-gradient(90deg," + stops.join(",") + ")" : "";
+}
+
 function numberText(value) {
   if (value === 0) return "0";
   if (Math.abs(value) < .001 || Math.abs(value) >= 1e6) {
@@ -490,6 +506,7 @@ function showComparison(tooltip, box, point, rows, active) {
     }
     row.classList.toggle("active",item === active);
     row.style.color = curveColor(item.line.color);
+    if (item.line.style != null) styleLineSample(row.firstChild,item.line.style);
     const value = item.p.x + ": " + numberText(item.value);
     if (row.children[1].textContent !== value) row.children[1].textContent = value;
     if (row.lastChild.textContent !== item.line.name) row.lastChild.textContent = item.line.name;
@@ -539,7 +556,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     }
     measured = true;
   }
-  const visible = line => !zoom?.runId || zoom.runId === line.id;
+  const visible = line => !line.hidden && (!zoom?.runId || zoom.runId === line.id);
   function label(range) {
     badge.hidden = !range;
     if (!range) return;
@@ -664,7 +681,9 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       } else {
         for (const p of points) ctx.lineTo(px(p.x),py(p[key]));
       }
+      if (line.style != null) ctx.setLineDash(metricDashes[line.style]);
       ctx.stroke();
+      if (line.style != null) ctx.setLineDash([]);
       if (count < 40 && !faded) {
         for (const p of points) {
           ctx.beginPath(); ctx.arc(px(p[field] - offset),py(p[value]),3,0,2*Math.PI); ctx.fill();
@@ -683,7 +702,6 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
         tint = styles.getPropertyValue("--surface");
         grid = styles.getPropertyValue("--grid-" + theme);
       }
-      const line = series.find(item => item.id === hover);
       overlay.save();
       overlay.beginPath();
       overlay.rect(left,top,right-left,bottom-top);
@@ -700,9 +718,10 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
         overlay.lineTo(right,y);
       }
       overlay.stroke();
-      if (line && visible(line)) {
-        if (line.original) plot(overlay,line,"value",true,theme,hover);
-        plot(overlay,line,"avg",false,theme,hover);
+      for (const line of series) {
+        if ((line.id !== hover && line.runId !== hover) || !visible(line)) continue;
+        if (line.original) plot(overlay,line,"value",true,theme,line.id);
+        plot(overlay,line,"avg",false,theme,line.id);
       }
       overlay.restore();
     }
@@ -833,7 +852,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     pointer = null;
     if (animation) setZoom(zoom, false);
     const point = local(e);
-    const runId = zoom?.runId || (point.inside && series.length > 1 ? lineAt(layers, frame, point) : null);
+    const runId = zoom?.runId || (point.inside && series.length > 1 ? lineAt(layers.filter(visible), frame, point) : null);
     drag = {...point, pointerId:e.pointerId, runId};
     base.setPointerCapture(e.pointerId);
     window.addEventListener("keydown", escape);

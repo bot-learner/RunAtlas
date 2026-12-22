@@ -80,6 +80,60 @@ function rawKeys({includeOmitted = false} = {}) {
   }))];
 }
 
+// Python declares the ordered sources. Keep the original samples intact for
+// exports and calculated panels, including metrics logged at different steps.
+const multiPrefix = "@metrics:";
+function metricPanelKeys(raw) {
+  const definitions = new Map(), standalone = new Set();
+  state.multiPanels = new Map();
+  state.groupedMetrics = new Map();
+  for (const run of selected()) {
+    const panels = run.metadata?.panels;
+    if (!panels) continue;
+    const grouped = new Set();
+    state.groupedMetrics.set(run.id, grouped);
+    for (const [title, metrics] of Object.entries(panels)) {
+      const key = multiPrefix + encodeURIComponent(JSON.stringify([title,metrics]));
+      if (!definitions.has(key)) definitions.set(key,{title,metrics,runs:[]});
+      definitions.get(key).runs.push(run);
+      for (const metric of metrics) grouped.add(metric);
+    }
+  }
+  if (!definitions.size) return raw;
+  for (const run of selected()) {
+    const data = state.data.get(run.id);
+    const used = state.groupedMetrics.get(run.id);
+    for (const key of [...Object.keys(data?.series ?? {}), ...data?.omitted ?? []]) {
+      if (!used?.has(key)) standalone.add(key);
+    }
+  }
+  for (const [key,{title,metrics,runs}] of definitions) {
+    // Never split a run's metrics across charts. Reserve its slots even
+    // before the first validation sample so a live chart won't reshuffle.
+    const size = Math.floor(6 / metrics.length);
+    const count = Math.ceil(runs.length / size);
+    for (let page = 0; page < count; page++) {
+      const batch = runs.slice(page * size, (page + 1) * size);
+      const lines = [];
+      for (const run of batch) {
+        const name = batch.some(other => other !== run && other.name === run.name)
+          ? run.name + " · " + run.id : run.name;
+        metrics.forEach((metric, style) => {
+          if (!panelPoints(run.id,metric)?.length) return;
+          lines.push({id:run.id + "/" + metric, runId:run.id, metric, style,
+            name:batch.length > 1 ? metric + " · " + name : metric,
+            created:run.created, metadata:run.metadata});
+        });
+      }
+      if (!lines.length) continue;
+      const label = count === 1 ? title : title + " · " +
+        (batch.length === 1 ? batch[0].name : (page + 1) + "/" + count);
+      state.multiPanels.set(page ? key + ":" + page : key, {name:label,lines,metrics});
+    }
+  }
+  return [...state.multiPanels.keys(), ...raw.filter(key => standalone.has(key))];
+}
+
 // An input may be needed through several layers of calculated panels. Saved
 // formulas contain only the letters actually used in the expression.
 function requiredInputs() {
@@ -93,11 +147,23 @@ function requiredInputs() {
 
 function excludedMetrics() {
   const needed = requiredInputs();
-  return new Set([...state.hiddenPanels].filter(key => !state.calculations.has(key) && !needed.has(key)));
+  for (const run of state.runs ?? []) {
+    for (const metrics of Object.values(run.metadata?.panels ?? {})) {
+      for (const key of metrics) needed.add(key);
+    }
+  }
+  return new Set([...state.hiddenPanels].filter(key => !key.startsWith(multiPrefix) &&
+    !state.calculations.has(key) && !needed.has(key)));
 }
 
 function panelName(key) {
   if (state.tab === "gpu" && key.startsWith("@gpu/")) return tr(gpuMetrics[key.slice(5)]);
+  if (state.multiPanels?.has(key)) return state.multiPanels.get(key).name;
+  if (key.startsWith(multiPrefix)) {
+    // A hidden panel may belong to a run that isn't currently selected.
+    try { return JSON.parse(decodeURIComponent(key.slice(multiPrefix.length).split(":")[0]))[0]; }
+    catch { return key; }
+  }
   return state.calculations.get(key)?.name ?? key;
 }
 
@@ -113,7 +179,9 @@ function panelPoints(id,key) {
 const calculationSources = new WeakMap();
 function rebuildCalculations() {
   const previous = state.derived;
-  state.derived = new Map();
+  // Keep the other runs' computed curves while inspecting one run. On
+  // return, resolve() still checks the formula and all source arrays.
+  state.derived = state.focus && state.calculations.size ? new Map(previous) : new Map();
   if (!state.calculations.size) return;
   const formulas = new Map();
   for (const key of requiredInputs()) {

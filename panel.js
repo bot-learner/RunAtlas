@@ -67,7 +67,8 @@ function editPanel(key, initialRun = "") {
   const currentPanel = state.panels.get(key);
   // Settings objects are replaced, never mutated, so cancel/escape cannot change the live view.
   const draft = panelDraft(currentPanel);
-  const runs = panelRuns().filter(r => panelPoints(r.id,key)?.length);
+  const combined = state.tab !== "gpu" && state.multiPanels?.has(key);
+  const runs = seriesFor(key,draft);
   scope.replaceChildren(new Option(tr(state.tab === "gpu" ? "allGpus" : "allPanel"),""));
   for (const r of runs) {
     const label = runs.some(other => other !== r && other.name === r.name) ? r.name + " · " + r.id : r.name;
@@ -152,8 +153,8 @@ function editPanel(key, initialRun = "") {
     const spec = smoothingModes[pref.mode];
     const single = Boolean(scope.value);
     const id = colorTarget();
-    $("scope-color").hidden = !id;
-    setCurveColor($("scope-color"), draft.colors.get(id) ?? lineColor(id));
+    $("scope-color").hidden = combined || !id;
+    if (!combined) setCurveColor($("scope-color"), draft.colors.get(id) ?? lineColor(id));
     if (mode.options[0].value === "inherit") mode.remove(0);
     if (single) mode.add(new Option(tr("usePanel") + " · " + smoothingLabel(inherited()),"inherit"),0);
     mode.value = custom()?.mode ?? (single ? "inherit" : pref.mode);

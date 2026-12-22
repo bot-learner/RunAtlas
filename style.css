@@ -318,6 +318,8 @@ button.stat:hover {color:var(--teal);text-decoration:underline}
 .swatch,.stat i,.run-color {background:var(--curve-light)}
 :root[data-theme="dark"] :is(.swatch,.stat i,.run-color) {background:var(--curve-dark)}
 .legend-name {text-overflow:ellipsis;overflow:hidden;max-width:112px}
+.stat i[data-stroke] + .legend-name {max-width:164px}
+.stat[aria-pressed="false"] {opacity:.45;text-decoration:line-through}
 .stat:only-child .legend-name {max-width:175px}
 .comparison-legend {width:100%;align-self:center}
 .comparison-legend.measuring {max-height:40px;overflow:clip}
