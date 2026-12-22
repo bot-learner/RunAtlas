@@ -45,6 +45,25 @@ class DashboardTests(unittest.TestCase):
     def create(self, project="robot", **kw):
         return init(project, url=self.address, token="test-token", **kw)
 
+    def test_shared_axis_panels(self):
+        panels = {"Loss": ["train/loss", "val/loss"], "Hands": list("abcdef")}
+        with self.create(panels=panels, capture_environment=False) as run:
+            run.log({"train/loss": 2}, step=1)
+            run.log({"train/loss": 1, "val/loss": 1.5}, step=5)
+        self.assertEqual(self.store.runs("robot")[0]["metadata"]["panels"], panels)
+        self.assertEqual(self.store.detail("robot", run.id)["series"]["val/loss"], [(5, 1.5)])
+        with self.create(run_id=run.id, resume=True, capture_environment=False) as resumed:
+            self.assertEqual(resumed.metadata["panels"], panels)
+        with self.create(run_id=run.id, resume=True, panels={}, capture_environment=False) as reset:
+            self.assertEqual(reset.metadata["panels"], {})
+        for invalid in ([], {"": ["x"]}, {"Loss": "loss"}, {"Loss": []},
+                        {"Loss": ["x", "x"]}, {"Loss": [""]}, {"Loss": list("abcdefg")}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.create(panels=invalid, capture_environment=False)
+        with self.assertRaisesRegex(RuntimeError, "HTTP 400"):
+            self.client.request("POST", "/api/projects/robot/runs",
+                                {"metadata": {"panels": {"Loss": list("abcdefg")}}})
+
     def test_authentication_and_page(self):
         anonymous = Client(self.address, token="")
         self.assertTrue(anonymous.request("GET", "/api/health")["ok"])

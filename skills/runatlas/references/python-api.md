@@ -1,6 +1,6 @@
 # RunAtlas Python API
 
-适用于 RunAtlas 0.8.3。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
+适用于 RunAtlas 0.8.4。需要 Python 3.10+。参阅 [安装与连接](usage.md#第一次记录实验) 和 [HTTP 路径表](usage.md#http-与访问控制)。
 
 [创建实验](#创建实验) · [记录数据](#记录数据) · [状态与续训](#状态与续训) · [离线补传](#离线补传) · [查询已有实验](#查询已有实验)
 
@@ -14,7 +14,7 @@ runatlas.init(
     config=None, tags=None, notes="", run_id=None, resume=False,
     url=None, token=None, timeout=10, console=True,
     metadata=None, capture_environment=True, imported=False,
-    gpu_interval=None, mode=None,
+    gpu_interval=None, mode=None, panels=None,
 )
 ```
 
@@ -28,9 +28,27 @@ runatlas.init(
 | `capture_environment`、`metadata` | 默认采集系统信息，可用字典覆盖，关闭自动采集后仍可显式传入。字段见下文。 |
 | `gpu_interval` | 采样间隔秒数，优先于 `RUNATLAS_GPU_INTERVAL`，默认 5 秒，0 关闭。关闭环境采集也会关闭自动 GPU 采样。 |
 | `mode` | `auto`、`offline` 或 `online`。省略时取 `RUNATLAS_MODE`，默认 `auto`。 |
+| `panels` | 可选的面板标题到有序指标列表的映射。每组 1–6 个不同的同量纲指标。续写时省略会保留配置，传 `{}` 可清除。 |
 | `imported` | 供历史导入器使用。设为 `True` 会强制在线，跳过环境和终端自动采集，不成为模块当前实验。导入已有日志优先用 [CLI](usage.md#导入与跟随日志)。 |
 
 `metadata` 支持的文本字段为 `author`、`hostname`、`os`、`python_version`、`gpu_type`、`cpu_type`、`python_executable`、`program`、`driver_version`、`memory_label`、`source_note`。非负整数字段为 `cpu_count`、`gpu_count`、`memory_bytes`。仅历史导入时可传 `started_at`、`ended_at`（Unix 秒）和 `tracked_seconds`。自定义超参数放在 `config` 中。
+
+### 同一张图显示多个指标
+
+> **可读性提醒**　优先用单一实线展示一个指标，用颜色区分 Run。需要对比训练和验证指标时，建议训练用实线、验证用虚线。每张图建议不超过 3 种线型，更多指标请优先分图。面板支持的 6 条曲线是功能上限。
+
+客户端和服务端均需使用支持 `panels` 的版本。用 Python 声明面板，按原来的指标名记录数据。
+
+```python
+import runatlas
+
+with runatlas.init(project="demo", name="Baseline",
+                   panels={"Total Loss": ["train/loss", "val/loss"]}) as run:
+    run.log({"train/loss": 0.82}, step=1)
+    run.log({"train/loss": 0.65, "val/loss": 0.73}, step=2)
+```
+
+相同标题和指标顺序的 Run 共用面板。颜色来自 Run，线型按列表顺序分配。每个面板最多显示六条曲线，超过时按 Run 分图。只有一个 Y 轴，请自行确认单位一致。每条曲线使用实际采样的 step。点击图例可临时隐藏或恢复曲线，展开面板可以分别调整平滑。源数据保留，可用于公式和导出。未分组的指标仍各自显示。
 
 ## 记录数据
 

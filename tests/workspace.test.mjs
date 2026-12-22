@@ -237,6 +237,23 @@ test("chained calculations stay within a run, recompute on refresh and block tra
   assert.deepEqual(data.get("r").series.x,[[1,6]]);
 });
 
+test("inspecting one run preserves other computed curves but respects new input on return", () => {
+  const data = new Map(["a","b"].map(id=>[id,{series:{x:[[0,2]]}}]));
+  const calculations = new Map([["double",{expression:"A * 2",inputs:{A:"x"}}]]);
+  ui.state = {focus:"",calculations,data,derived:new Map(),hiddenPanels:new Set()};
+  ui.selected = () => (ui.state.focus ? ["a"] : ["a","b"]).map(id=>({id}));
+  ui.rebuildCalculations();
+  const before = ui.panelPoints("b","double");
+  ui.state.focus = "a";
+  ui.rebuildCalculations();
+  ui.state.focus = "";
+  ui.rebuildCalculations();
+  assert.equal(ui.panelPoints("b","double"),before);
+  data.get("b").series.x = [[0,3]];
+  ui.rebuildCalculations();
+  assert.deepEqual(plain(ui.panelPoints("b","double")),[[0,6]]);
+});
+
 test("hidden panels drop cached points except for dependencies of visible calculations", () => {
   const calculations = new Map([
     ["middle",{expression:"A * 2",inputs:{A:"loss"}}],

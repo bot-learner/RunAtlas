@@ -77,6 +77,42 @@ test("run navigation keeps the original entry, including the view restored on re
   assert.equal(page.runEntry(),null);
 });
 
+test("back to a cached workspace restores the view before the project request completes", async () => {
+  const run = {id:"one"};
+  const state = {project:"p",tab:"charts",focus:"one",runs:[run],generation:0,data:new Map([["one",{}]])};
+  const view = {tab:"workspace",page:2,query:"base",metric:"loss",zoom:[["loss",{xMin:20}]],y:480,x:0,list:42};
+  const nodes = {"find-run":{},"find-metric":{},content:{}}, list = {}, events = [];
+  let finish;
+  const page = createContext({state,history:{state:{view}},location:{hash:"#/p/workspace"},
+    $:id=>nodes[id],document:{querySelector:()=>list},visibleRun:()=>true,
+    window:{scrollTo:(_,y)=>events.push(y)},showRuns:()=>events.push("runs"),render:()=>events.push(state.tab),
+    apiResponse:()=>new Promise(resolve=>{events.push("request");finish=resolve;})});
+  runInContext(source.slice(source.indexOf("function readRoute()"),source.indexOf("function writeRoute(")),page);
+  runInContext(source.slice(source.indexOf("let syncing ="),source.indexOf("function matchesRun(")),page);
+  const pending = page.refresh(true);
+  assert.deepEqual(events,["runs","workspace",480,"request"]);
+  assert.equal(state.focus,"");
+  assert.equal(state.runPage,2);
+  assert.equal(list.scrollTop,42);
+  assert.equal(nodes["find-run"].value,"base");
+  assert.equal(nodes["find-metric"].value,"loss");
+  assert.equal(state.zoom.get("loss").xMin,20);
+  state.generation++; // Another navigation supersedes the in-flight response.
+  finish({json:async()=>[]});
+  await pending;
+  assert.equal(events.length,4);
+});
+
+test("cold, cross-project and table returns skip the workspace shortcut", () => {
+  const state = {project:"p",focus:"one",runs:[{id:"one"},{id:"two"}],data:new Map([["one",{}]])};
+  for (const hash of ["#/p/workspace","#/other/workspace","#/p/table"]) {
+    const page = createContext({state,location:{hash},visibleRun:()=>true});
+    runInContext(source.slice(source.indexOf("function readRoute()"),source.indexOf("function writeRoute(")),page);
+    assert.equal(page.restoreCachedWorkspace(null),false);
+    assert.equal(state.focus,"one");
+  }
+});
+
 test("onboarding commands use the local package and project-specific examples", () => {
   ui.URL = URL;
   const cmd = ui.installCommand("http://127.0.0.1:5093");

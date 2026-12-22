@@ -16,7 +16,7 @@ def build():
     bundle = dist / f"{NAME}-deploy.zip"
     extras = ["Dockerfile", ".dockerignore", "compose.yaml", "docker/compose_start.py", "run.sh",
               "__init__.py", "src/runatlas/build_bundle.py", "src/runatlas/PYPI.md",
-              ".env.example", "pyproject.toml", "README.md", "README.zh-CN.md", "LICENSE"]
+              "examples/multi_metric.py", ".env.example", "pyproject.toml", "README.md", "README.zh-CN.md", "LICENSE"]
     skill = Path("skills/runatlas")
     extras.extend((skill / name).as_posix() for name in (
         "SKILL.md", "agents/openai.yaml", "references/usage.md", "references/python-api.md",

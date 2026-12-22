@@ -123,6 +123,21 @@ def get_run(conn, run):
     return decode(row)
 
 
+def checked_panels(panels):
+    """Ordered metric names determine the stroke pattern on a shared axis."""
+    if not isinstance(panels, dict):
+        raise ValueError("panels must map panel titles to metric lists")
+    for title, metrics in panels.items():
+        clean_text(title, 180)
+        if not isinstance(metrics, list) or not 1 <= len(metrics) <= 6:
+            raise ValueError("Each panel must contain 1 to 6 metrics")
+        for metric in metrics:
+            clean_text(metric, 180)
+        if len(set(metrics)) != len(metrics):
+            raise ValueError("Each metric must be unique within a panel")
+    return panels
+
+
 def checked_metadata(data, imported=False):
     if not isinstance(data, dict):
         raise ValueError("Expected a metadata object")
@@ -130,6 +145,8 @@ def checked_metadata(data, imported=False):
         if key in {"author", "hostname", "os", "python_version", "gpu_type", "cpu_type",
                    "python_executable", "program", "driver_version", "memory_label", "source_note", "gpu_error"}:
             clean_text(value, 512)
+        elif key == "panels":
+            checked_panels(value)
         elif key in {"cpu_count", "gpu_count", "memory_bytes"}:
             if type(value) is not int or not 0 <= value < 2**53:
                 raise ValueError(f"Invalid {key}")
@@ -385,8 +402,9 @@ class Store:
                     meta = {**prior, **meta, "source": "import"}
                     checked_metadata({k:v for k,v in meta.items() if k != "source"}, True)
                 else:
-                    if "gpu_error" in meta:
-                        prior["gpu_error"] = meta["gpu_error"]
+                    for key in ("gpu_error", "panels"):
+                        if key in meta:
+                            prior[key] = meta[key]
                     meta = prior
                 conn.execute("UPDATE runs SET status='running',updated=?,revision=revision+1 WHERE id=?",
                              (now, run))

@@ -19,7 +19,7 @@ Python 包包含网页、服务端和训练 SDK。在你的 Python 环境中从 
 python -m pip install runatlas
 ```
 
-如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.3-py3-none-any.whl`。
+如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.8.4-py3-none-any.whl`。
 
 ### 在本地使用
 
@@ -129,7 +129,7 @@ runatlas status
 no_proxy=127.0.0.1 python -m pip install --upgrade --no-index --find-links http://127.0.0.1:5093/sdk/ runatlas
 ```
 
-第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.3-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
+第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.8.4-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
 
 ### 2. 验证第一条曲线
 
@@ -176,7 +176,7 @@ RunAtlas 按**训练进程所在的机器**选择采集方式。用 Mac 打开�
 Windows PowerShell 用户可以从「快速上手」下载安装包，在下载目录执行以下命令。仅在自动查找失败时设置最后一行，路径需按实际安装位置调整。
 
 ```powershell
-python -m pip install --upgrade .\runatlas-0.8.3-py3-none-any.whl
+python -m pip install --upgrade .\runatlas-0.8.4-py3-none-any.whl
 runatlas login --url http://127.0.0.1:5093
 runatlas status
 $env:RUNATLAS_NVIDIA_SMI = 'C:\Windows\System32\nvidia-smi.exe'

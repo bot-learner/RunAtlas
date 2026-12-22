@@ -16,9 +16,12 @@ description: 将 RunAtlas 接入 Python 训练或评测脚本，记录指标、G
 
 ## 选择 Python 接口
 
+> **可读性提醒**　同一张图里的线型越多，曲线交叉时越难辨认。优先每张图只画一个指标，统一用实线，用颜色区分 Run。需要叠加指标时，首选实线和虚线两种，建议每张图最多用 3 种线型。若需要 4 种及以上，优先拆成多张图。
+
 | 目标 | 使用的接口 |
 | --- | --- |
 | 创建或续写实验 | `run = runatlas.init(...)` 返回 `runatlas.Run`。用 `runatlas.current_run()` 或 `runatlas.run` 取得活动实验。 |
+| 多指标共用一个 Y 轴 | 支持该参数的版本使用 `runatlas.init(panels={"Loss": ["train/loss", "val/loss"]})`。每组最多六个同量纲指标，Run 决定颜色，指标顺序决定线型。 |
 | 写一行或多行指标 | `run.log({"train/loss": 0.5}, step=1)` 或 `run.log_batch([{"step": 1, "metrics": {"train/loss": 0.5}}])`。 |
 | 记录日志、文件和 GPU | `run.log_console("epoch 1")`、`run.save("report.json")`。GPU 默认自动采集，按需在 `init` 中配置 `gpu_interval`。 |
 | 结束、补传 | 退出 `with` 或调用 `run.finish()`。用 `run.sync()` 补传当前实验，`runatlas.sync()` 会处理对应队列中的所有实验。 |

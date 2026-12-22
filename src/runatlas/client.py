@@ -12,7 +12,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 from .delivery import Unavailable, outbox, transmit
 from .connection import resolve
-from .storage import STATUSES, identifier
+from .storage import STATUSES, checked_panels, identifier
 
 
 _active = []
@@ -203,11 +203,14 @@ class Run:
 
 def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=None,
          resume=False, url=None, token=None, timeout=10, console=True,
-         metadata=None, capture_environment=True, imported=False, gpu_interval=None, mode=None):
+         metadata=None, capture_environment=True, imported=False, gpu_interval=None, mode=None,
+         panels=None):
     """Create a run. Live runs capture Python stdout/stderr and system metadata by default.
 
     Pass console=False for sensitive output, or capture_environment=False to
-    skip system metadata and automatic GPU monitoring.
+    skip system metadata and automatic GPU monitoring. Use e.g.
+    panels={"Loss": ["train/loss", "val/loss"]} for up to six same-unit
+    metrics per panel. List order selects line patterns. Colors follow runs.
     """
     if resume and not run_id:
         raise ValueError("resume=True needs run_id")
@@ -215,6 +218,8 @@ def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=No
     info = collect() if capture_environment and not imported else {}
     if metadata is not None:
         info.update(metadata)
+    if panels is not None:
+        info["panels"] = checked_panels(panels)
     data = {"config": {} if config is None else config, "tags": [] if tags is None else tags,
             "resume": resume, "notes": notes, "metadata": info, "imported": imported}
     # Older servers reject unknown metadata fields but ignore optional start fields.

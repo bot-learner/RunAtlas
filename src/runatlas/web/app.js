@@ -180,6 +180,28 @@ function restoreScroll(view) {
   document.querySelector(".run-list").scrollTop = view.list;
   window.scrollTo(0,view.y);
 }
+function applyRoute(target, view) {
+  state.tab = target.tab;
+  state.focus = target.id;
+  state.zoom = new Map(view?.zoom);
+  if (view) {
+    state.runPage = view.page;
+    $("find-run").value = view.query;
+    $("find-metric").value = view.metric;
+  }
+}
+function restoreCachedWorkspace(view) {
+  if (!state.focus || route?.tab !== "workspace" || route.project !== state.project) return false;
+  // A reload inside a run may leave only that run in memory. In that case
+  // wait for the full grid before restoring its scroll position.
+  if (state.runs.some(r => visibleRun(r) && !state.data.has(r.id))) return false;
+  applyRoute(route, view);
+  route = null;
+  showRuns({refreshData:true});
+  render();
+  restoreScroll(view);
+  return true;
+}
 function writeRoute(entry) {
   const suffix = state.focus ? "runs/" + state.focus + "/" + state.tab :
     state.tab === "project" ? "overview" : state.tab;
@@ -254,6 +276,8 @@ function changeProject(project, runs) {
   state.runs = [];
   state.hiddenRuns = project ? loadHiddenRuns(runs) : new Set();
   state.data.clear();
+  state.multiPanels = new Map();
+  state.groupedMetrics = new Map();
   state.summary = null;
   gpuHistory = null;
   state.colors.clear();
@@ -287,8 +311,15 @@ async function refresh(force = false, pinChange = null) {
   const generation = ++state.generation;
   let activity, failed = false;
   try {
-    const view = route && route.tab === history.state?.view?.tab ? history.state.view : null;
+    let view = route && route.tab === history.state?.view?.tab ? history.state.view : null;
     const requested = route?.project ?? state.project;
+    // The run view keeps the project's metric cache. Restore it before any
+    // network round trip, then let the usual revision checks update it.
+    if (restoreCachedWorkspace(view)) {
+      // A slow response must not move the user back after they start scrolling.
+      view = null;
+      force = false;
+    }
     const snapshot = await apiResponse("/api/projects" + (requested ? "" : "?recent=1"));
     let projects = await snapshot.json();
     if (generation !== state.generation) return;
@@ -324,23 +355,16 @@ async function refresh(force = false, pinChange = null) {
     state.trashCount = trashCount;
     if (dirty) {
       const live = new Set(runs.map(r => r.id));
-      for (const key of state.data.keys()) if (!live.has(key)) state.data.delete(key);
+      for (const key of state.data.keys()) if (!live.has(key)) {
+        state.data.delete(key);
+        state.derived.delete(key);
+      }
       if (state.batch) for (const key of state.batch) if (!live.has(key)) state.batch.delete(key);
       if (!live.size) state.batch = null;
     }
     state.runs = runs;
     if (route && id) {
-      if (id === route.project) {
-        state.tab = route.tab;
-        state.focus = route.id;
-        state.zoom.clear();
-        if (view) {
-          state.runPage = view.page;
-          $("find-run").value = view.query;
-          $("find-metric").value = view.metric;
-          state.zoom = new Map(view.zoom);
-        }
-      }
+      if (id === route.project) applyRoute(route, view);
       route = null;
     }
     for (const r of runs) if (!state.colors.has(r.id)) state.colors.set(r.id, palette[state.colors.size % palette.length]);
@@ -352,6 +376,7 @@ async function refresh(force = false, pinChange = null) {
     const excluded = charts ? excludedMetrics() : new Set();
     const missing = charts ? selected().filter(r => needsMetrics(r,excluded)) : [];
     const fresh = await loadMetrics(missing,generation,excluded);
+    if (generation !== state.generation) return;
     // Overview needs only the latest values, including metrics hidden in Charts.
     const overview = state.tab === "overview" && current();
     const summary = overview && (state.summary?.id !== overview.id || state.summary.revision !== overview.revision)
@@ -500,14 +525,20 @@ function priority(key) {
 }
 function seriesFor(key, panel, previous) {
   const series = [];
-  const runs = panelRuns();
+  const combined = state.tab !== "gpu" && state.multiPanels?.get(key);
+  const runs = combined ? combined.lines : panelRuns();
+  const samplesFor = run => {
+    if (combined) return panelPoints(run.runId,run.metric);
+    if (state.tab !== "gpu" && state.groupedMetrics?.get(run.id)?.has(key)) return;
+    return panelPoints(run.id,key);
+  };
   const relative = state.tab !== "gpu" && $("axis").value === "relative";
   const sparse = runs.some(r => {
-    const n = panelPoints(r.id,key)?.length;
+    const n = samplesFor(r)?.length;
     return n > 0 && n < 20;
   });
   for (const run of runs) {
-    const points = panelPoints(run.id,key);
+    const points = samplesFor(run);
     if (!Array.isArray(points) || !points.length) continue;
     const opts = effectiveSmoothing(panel, run.id, sparse);
     const old = previous?.[series.length];
@@ -515,7 +546,9 @@ function seriesFor(key, panel, previous) {
     const reuse = old?.points === points && old.samples.length === points.length &&
       old.relative === relative && old.mode === opts.mode && old.strength === opts.strength;
     const samples = reuse ? old.samples : traceData(points,opts.mode,opts.strength,relative);
-    series.push({id:run.id, name:run.name, color:panel?.colors.get(run.id) ?? lineColor(run.id),
+    series.push({id:run.id, name:run.name, runId:combined ? run.runId : run.id,
+      style:combined ? run.style : undefined,
+      color:combined ? lineColor(run.runId) : panel?.colors.get(run.id) ?? lineColor(run.id),
       startedAt:run.metadata?.started_at, created:run.created,
       mode:opts.mode, original:opts.original, label:smoothingLabel(opts),
       points, relative, strength:opts.strength, samples, get data() { return samples.data; }});
@@ -573,21 +606,46 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   const stats = el("div", "metric-values");
   const compactLegend = !gpu && series.length > 1;
   stats.classList.toggle("comparison-legend", compactLegend);
+  const toggleLines = !preview && series.some(line => line.style != null);
+  const hiddenLines = new Set();
+  function plotLines() {
+    // Retain axis bounds when toggling a curve, including the last one.
+    return hiddenLines.size ? series.map(line => hiddenLines.has(line.id) ? {...line,hidden:true} : line) : series;
+  }
+  function legendAction(line) {
+    return tr(toggleLines ? (hiddenLines.has(line.id) ? "showLine" : "hideLine") : "editLine");
+  }
+  function toggleLine(id) {
+    if (hiddenLines.has(id)) hiddenLines.delete(id);
+    else hiddenLines.add(id);
+    chart.highlight("");
+    const index = series.findIndex(line => line.id === id);
+    if (!pending) updateStat(statItems[index],series[index]);
+    else statItems[index].setAttribute("aria-pressed", String(!hiddenLines.has(id)));
+    if (activeZoom?.runId) zoom({...activeZoom,runId:null});
+    if (!pending) {
+      chart.replaceSeries(plotLines(),panel?.axes,activeZoom);
+      download.disabled = hiddenLines.size === series.length;
+    }
+  }
   function updateStat(value,line) {
     const last = line.points.at(-1);
     const end = line.mode === "raw" ? {step:last[0],value:last[1],avg:last[1]} : line.data.at(-1);
+    value.setAttribute("aria-label", line.name + " · " + legendAction(line));
+    if (toggleLines) value.setAttribute("aria-pressed", String(!hiddenLines.has(line.id)));
     value.title = line.name + " · " + tr(gpu ? "gpuElapsed" : "step") + " " + end.step + "\n" + tr("original") + " " + end.value + "\n" + line.label +
-      " · " + end.avg + "\n" + tr("editLine");
+      " · " + end.avg + "\n" + legendAction(line);
     setCurveColor(value, line.color);
     value.lastChild.textContent = numberText(end.avg);
   }
   function legendItem(line, full = false) {
     const value = el("button", "stat");
     value.type = "button";
-    value.onclick = () => preview ? chooseRun(line.id) : editPanel(key, line.id);
-    value.setAttribute("aria-label", line.name + " · " + tr("editLine"));
-    const label = !full && compactLegend && line.name.length > 18 ? line.name.slice(0,7) + "…" + line.name.slice(-8) : line.name;
+    value.onclick = () => preview ? chooseRun(line.id) : toggleLines ? toggleLine(line.id) : editPanel(key, line.id);
+    value.setAttribute("aria-label", line.name + " · " + legendAction(line));
+    const label = !full && compactLegend && line.style == null && line.name.length > 18 ? line.name.slice(0,7) + "…" + line.name.slice(-8) : line.name;
     value.append(el("i"), el("span", "legend-name", label), el("span", "legend-value"));
+    if (line.style != null) styleLineSample(value.firstChild,line.style);
     if (!full && defer && !line.samples.ready) {
       setCurveColor(value,line.color);
       value.lastChild.textContent = "…";
@@ -667,17 +725,21 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     showChartMenu(anchor,menu,items);
   }
   const legend = compactLegend && series.length > 2 ? fitLegend(head,stats,statItems,openLegend) : null;
-  const legendByRun = new Map(series.map((line,i) => [line.id,statItems[i]]));
-  let highlighted;
+  const legendByRun = new Map();
+  series.forEach((line,i) => {
+    if (!legendByRun.has(line.runId)) legendByRun.set(line.runId,[]);
+    legendByRun.get(line.runId).push(statItems[i]);
+  });
+  let highlighted = [];
   function highlight() {
     chart.highlight(state.hover);
     stats.classList.toggle("comparing",Boolean(state.hover));
-    highlighted?.classList.remove("highlighted");
-    highlighted = legendByRun.get(state.hover);
-    highlighted?.classList.add("highlighted");
+    for (const item of highlighted) item.classList.remove("highlighted");
+    highlighted = legendByRun.get(state.hover) ?? [];
+    for (const item of highlighted) item.classList.add("highlighted");
   }
   for (const [i,line] of series.entries()) {
-    statItems[i].onpointerenter = () => chart.highlight(line.id);
+    statItems[i].onpointerenter = () => chart.highlight(hiddenLines.has(line.id) ? "" : line.id);
     statItems[i].onpointerleave = () => chart.highlight(gpu ? "" : state.hover);
   }
   function controls(range) {
@@ -714,7 +776,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
       if (pending !== next) return scheduleSeries(pending);
       pending = cancelPending = null;
       root.removeAttribute("aria-busy");
-      download.disabled = false;
+      download.disabled = hiddenLines.size === series.length;
     });
   }
   if (defer) scheduleSeries(series);
@@ -758,7 +820,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     const labelChanged = next.some((line,i) => line.label !== series[i].label);
     series = next;
     if (preview || refreshLabels || labelChanged) updateLabel();
-    chart.replaceSeries(series, panel?.axes, activeZoom);
+    chart.replaceSeries(plotLines(), panel?.axes, activeZoom);
   }
   let previousAxes = panel?.axes;
   return {root,updateSeries,highlight,dispose() {
@@ -1141,7 +1203,7 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
       pruneMetrics();
       if (!layoutOnly) rebuildCalculations();
       const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
-      keys = [...state.calculations.keys(), ...metrics];
+      keys = [...state.calculations.keys(), ...metricPanelKeys(metrics)];
     } else keys = gpuPanelKeys();
     // Data updates must not tear down the painted canvases. Rebuild only when
     // the view, available panels or lines have changed.

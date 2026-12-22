@@ -47,7 +47,7 @@ function chartFigure(title, {domain,zoom,series}, axisLabel) {
     const rows = wrap(name,width - 2*margin - 38);
     const length = Math.ceil(measure.measureText(rows[0]).width) + 38;
     if (x !== margin && x + length > width - margin) {y += 24; x = margin;}
-    guides.push({x,y,length:26,ink:curveColor(line.color),weight:4});
+    guides.push({x,y,length:26,ink:curveColor(line.color),weight:4,dash:metricDashes[line.style]});
     rows.forEach((row,i) => label(row,x + 36,y + 21*i,14,color("subtle")));
     y += 21*(rows.length - 1);
     x += length + 24;
@@ -82,7 +82,7 @@ function chartFigure(title, {domain,zoom,series}, axisLabel) {
         const p = line.data[i];
         points.push([+px(p.x).toFixed(3), +py(raw ? p.value : p.avg).toFixed(3)]);
       }
-      traces.push({points, ink:curveColor(line.color), dots:!raw && points.length<40,
+      traces.push({points, ink:curveColor(line.color), dash:metricDashes[line.style], dots:!raw && points.length<40,
         ...traceStyle(line.id,"",raw)});
     }
   }
@@ -104,7 +104,8 @@ function chartSVG(fig) {
   node(root,"rect",{width,height,fill:fig.background});
   node(node(root,"clipPath",{id:"plot"}),"rect",fig.area);
   for (const g of fig.guides) {
-    node(root,"line",{x1:g.x,x2:g.x+g.length,y1:g.y,y2:g.y,stroke:g.ink,"stroke-width":g.weight});
+    node(root,"line",{x1:g.x,x2:g.x+g.length,y1:g.y,y2:g.y,stroke:g.ink,"stroke-width":g.weight,
+      "stroke-dasharray":g.dash?.join(" ") || "none"});
   }
   for (const t of fig.text) {
     const item = node(root,"text",{x:t.x,y:t.y,fill:t.ink,"font-size":t.size,
@@ -114,7 +115,7 @@ function chartSVG(fig) {
   const plot = node(root,"g",{"clip-path":"url(#plot)","stroke-linejoin":"round"});
   for (const line of fig.traces) {
     node(plot,"polyline",{points:line.points.join(" "),fill:"none",stroke:line.ink,
-      "stroke-width":line.width,"stroke-opacity":line.alpha});
+      "stroke-width":line.width,"stroke-opacity":line.alpha,"stroke-dasharray":line.dash?.join(" ") || "none"});
     if (line.dots) for (const [cx,cy] of line.points) node(plot,"circle",{cx,cy,r:3,fill:line.ink});
   }
   return new Blob([new XMLSerializer().serializeToString(root)],{type:"image/svg+xml;charset=utf-8"});
@@ -130,6 +131,17 @@ function chartCanvas(fig, includeTraces) {
   ctx.fillStyle = fig.background;
   ctx.fillRect(0,0,fig.width,fig.height);
   for (const g of fig.guides) {
+    if (g.dash?.length) {
+      ctx.strokeStyle = g.ink;
+      ctx.lineWidth = g.weight;
+      ctx.setLineDash(g.dash);
+      ctx.beginPath();
+      ctx.moveTo(g.x,g.y);
+      ctx.lineTo(g.x+g.length,g.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      continue;
+    }
     ctx.fillStyle = g.ink;
     ctx.fillRect(g.x,g.y-g.weight/2,g.length,g.weight);
   }
@@ -149,6 +161,7 @@ function chartCanvas(fig, includeTraces) {
   for (const line of fig.traces) {
     ctx.strokeStyle = ctx.fillStyle = line.ink;
     ctx.lineWidth = line.width;
+    ctx.setLineDash(line.dash ?? []);
     ctx.globalAlpha = line.alpha;
     ctx.beginPath();
     for (const [x,y] of line.points) ctx.lineTo(x,y);
@@ -209,11 +222,12 @@ async function chartPDF(fig) {
   for (const line of fig.traces) {
     const color = line.ink.match(/[a-f0-9]{2}/gi).map(c=>(parseInt(c,16)/255).toFixed(5)).join(" ");
     commands.push("q "+color+" RG "+line.width+" w");
+    if (line.dash?.length) commands.push("["+line.dash.join(" ")+"] 0 d");
     if (line.alpha < 1) commands.push("/Raw gs");
     line.points.forEach(([x,y],i)=>commands.push(x+" "+y+(i ? " l" : " m")));
     commands.push("S");
     if (line.dots) {
-      commands.push("6 w 1 J");
+      commands.push("[] 0 d 6 w 1 J");
       for (const [x,y] of line.points) commands.push(x+" "+y+" m "+x+" "+y+" l S");
     }
     commands.push("Q");

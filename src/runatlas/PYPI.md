@@ -46,6 +46,7 @@ messages in **Logs**. The context manager finishes the run when the block exits.
 ## Explore your experiments
 
 - **Compare runs.** Pin a baseline, highlight a run across charts, and drag a panel edge to make room for a closer look.
+- **Overlay metrics.** Pass `panels={"Loss": ["train/loss", "val/loss"]}` to `runatlas.init()` to share a Y axis. Colors identify runs and stroke patterns distinguish metrics. [See the Python example](https://github.com/bot-learner/RunAtlas/blob/v0.8.4/examples/multi_metric.py).
 - **Inspect curves.** Zoom into a range and adjust smoothing or axis limits for each panel.
 - **Monitor GPUs.** Track NVIDIA utilization, memory, temperature, and power when `nvidia-smi` is available.
 - **Keep results together.** Save files alongside metrics and logs. The SDK can cache updates offline and sync them when the connection returns.
