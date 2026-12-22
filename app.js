@@ -77,6 +77,23 @@ function button(label, cls, action, symbol) {
   b.onclick = action;
   return b;
 }
+// Keep short lists synchronous. For a large result set show the first screen
+// immediately, then let input and paint run between batches. Replacing the
+// container or its first row (filter, language or navigation) cancels the tail.
+function appendRows(container, items, row, batch = 64) {
+  let i = 0, first = null;
+  function append() {
+    if (first && (!container.isConnected || container.firstChild !== first)) return;
+    const end = Math.min(i + batch, items.length);
+    const fragment = document.createDocumentFragment();
+    for (; i < end; i++) fragment.append(row(items[i]));
+    container.append(fragment);
+    first = container.firstChild;
+    if (i < items.length) requestAnimationFrame(append);
+  }
+  append();
+}
+
 const state = {
   projects:[], scope:"all",
   batch:null, trashCount:0, hover:"",
@@ -94,16 +111,29 @@ const disposers = [];
 const mountedPanels = new WeakMap();
 let mountedLayout;
 
-function mountPanel(grid, key) {
-  const panel = card(key);
+function mountPanel(grid, key, retained) {
+  const panel = retained?.get(key) || card(key);
   grid.append(panel.root);
   mountedPanels.set(panel.root,panel);
+  if (state.tab === "workspace") hoverVisibility.observe(panel.root);
   disposers.push(panel.dispose);
 }
 
 // Only the grid card and its expanded view share a zoom. Other charts keep their canvases.
 const zoomEvents = new EventTarget();
 const hoverEvents = new EventTarget();
+// Long workspaces can have hundreds of charts. Only nearby cards need to
+// follow the mouse. Reconcile the current row as a card scrolls into view.
+const hoverVisibility = new IntersectionObserver(entries => {
+  for (const {target,isIntersecting} of entries) {
+    const panel = mountedPanels.get(target);
+    if (!panel) continue;
+    if (isIntersecting) {
+      hoverEvents.addEventListener("highlight",panel.highlight);
+      panel.highlight();
+    } else hoverEvents.removeEventListener("highlight",panel.highlight);
+  }
+}, {rootMargin:"48px"});
 let hoverFrame;
 // Resolve the row after a refresh or page turn, even under a stationary cursor.
 function scheduleHighlight() {
@@ -470,6 +500,7 @@ function priority(key) {
 function seriesFor(key, panel, previous) {
   const series = [];
   const runs = panelRuns();
+  const relative = state.tab !== "gpu" && $("axis").value === "relative";
   const sparse = runs.some(r => {
     const n = panelPoints(r.id,key)?.length;
     return n > 0 && n < 20;
@@ -478,15 +509,15 @@ function seriesFor(key, panel, previous) {
     const points = panelPoints(run.id,key);
     if (!Array.isArray(points) || !points.length) continue;
     const opts = effectiveSmoothing(panel, run.id, sparse);
-    const relative = state.tab !== "gpu" && $("axis").value === "relative";
     const old = previous?.[series.length];
     // GPU history appends to the same points array between polls.
-    const reuse = old?.points === points && old.data.length === points.length &&
+    const reuse = old?.points === points && old.samples.length === points.length &&
       old.relative === relative && old.mode === opts.mode && old.strength === opts.strength;
+    const samples = reuse ? old.samples : traceData(points,opts.mode,opts.strength,relative);
     series.push({id:run.id, name:run.name, color:panel?.colors.get(run.id) ?? lineColor(run.id),
       startedAt:run.metadata?.started_at, created:run.created,
       mode:opts.mode, original:opts.original, label:smoothingLabel(opts),
-      points, relative, strength:opts.strength, data:reuse ? old.data : smooth(points, opts.mode, opts.strength, relative)});
+      points, relative, strength:opts.strength, samples, get data() { return samples.data; }});
   }
   return series;
 }
@@ -496,6 +527,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   let activeZoom = initialZoom;
   const panel = preview || state.panels.get(key);
   let series = seriesFor(key, panel);
+  const defer = !preview && needsPreparation(series);
   const root = el("section", "card");
   root.dataset.metric = key;
   const head = el("div", "row card-head");
@@ -532,7 +564,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
       if (pinned) state.pins.delete(key);
       else state.pins.add(key);
       setPref("pins", [...state.pins]);
-      render();
+      render({layoutOnly:true,replaceKey:key});
     }, "pin");
     pin.classList.toggle("pinned", pinned);
     left.append(pin);
@@ -541,7 +573,8 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   const compactLegend = !gpu && series.length > 1;
   stats.classList.toggle("comparison-legend", compactLegend);
   function updateStat(value,line) {
-    const end = line.data.at(-1);
+    const last = line.points.at(-1);
+    const end = line.mode === "raw" ? {step:last[0],value:last[1],avg:last[1]} : line.data.at(-1);
     value.title = line.name + " · " + tr(gpu ? "gpuElapsed" : "step") + " " + end.step + "\n" + tr("original") + " " + end.value + "\n" + line.label +
       " · " + end.avg + "\n" + tr("editLine");
     setCurveColor(value, line.color);
@@ -554,7 +587,10 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     value.setAttribute("aria-label", line.name + " · " + tr("editLine"));
     const label = !full && compactLegend && line.name.length > 18 ? line.name.slice(0,7) + "…" + line.name.slice(-8) : line.name;
     value.append(el("i"), el("span", "legend-name", label), el("span", "legend-value"));
-    updateStat(value,line);
+    if (!full && defer && !line.samples.ready) {
+      setCurveColor(value,line.color);
+      value.lastChild.textContent = "…";
+    } else updateStat(value,line);
     return value;
   }
   const statItems = series.map(line => legendItem(line));
@@ -569,6 +605,8 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   badge.append(icon("zoom"),el("span"));
   tip.hidden = true;
   plot.append(base, cursor, badge, tip);
+  const signal = defer ? metricSignal() : null;
+  if (signal) plot.append(signal);
   const xLabel = el("span","axis-label", tr(gpu ? "gpuElapsed" : $("axis").value));
   const footer = el("div","row card-footer");
   const smoothing = el("span","smoothing-label");
@@ -584,10 +622,15 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   hint.title = instructions;
   const scope = el("select","zoom-scope");
   scope.setAttribute("aria-label",tr("zoomScope"));
-  scope.add(new Option(tr("allLines"),""));
-  for (const line of series) {
-    const duplicate = series.some(other => other !== line && other.name === line.name);
-    scope.add(new Option(duplicate ? line.name + " · " + line.id : line.name, line.id));
+  // The scope picker is hidden until the first zoom. A large grid can
+  // otherwise create thousands of unused options on every selection.
+  function populateScope() {
+    scope.add(new Option(tr("allLines"),""));
+    const names = new Map();
+    for (const {name} of series) names.set(name,(names.get(name) || 0) + 1);
+    for (const {name,id} of series) {
+      scope.add(new Option(names.get(name) > 1 ? name + " · " + id : name,id));
+    }
   }
   scope.onchange = () => zoom({...activeZoom, runId:scope.value || null});
   const resetHint = el("span","zoom-reset-hint",tr("zoomResetHint"));
@@ -595,8 +638,9 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   footer.append(smoothing,el("div","spacer"),hint,scope,el("div","spacer"),xLabel,resetHint);
   root.append(head, stats, plot, footer);
   if (!preview) setupResize(root, key);
-  const chart = drawChart(plot, series, initialZoom, zoom, panel?.axes, Boolean(preview));
-  right.append(chartExportButton(chart, panelName(key), !series.length, xLabel.textContent));
+  const chart = drawChart(plot, defer ? [] : series, initialZoom, zoom, panel?.axes, Boolean(preview));
+  const download = chartExportButton(chart, panelName(key), !series.length, xLabel.textContent);
+  right.append(download);
   function openLegend(event) {
     const anchor = event.currentTarget;
     const menu = el("div","popup legend-menu");
@@ -622,21 +666,18 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     showChartMenu(anchor,menu,items);
   }
   const legend = compactLegend && series.length > 2 ? fitLegend(head,stats,statItems,openLegend) : null;
+  const legendByRun = new Map(series.map((line,i) => [line.id,statItems[i]]));
+  let highlighted;
   function highlight() {
     chart.highlight(state.hover);
-    for (const [i,line] of series.entries()) {
-      const item = statItems[i];
-      item.classList.toggle("highlighted",line.id === state.hover);
-      item.classList.toggle("dimmed",!!state.hover && line.id !== state.hover);
-    }
+    stats.classList.toggle("comparing",Boolean(state.hover));
+    highlighted?.classList.remove("highlighted");
+    highlighted = legendByRun.get(state.hover);
+    highlighted?.classList.add("highlighted");
   }
   for (const [i,line] of series.entries()) {
     statItems[i].onpointerenter = () => chart.highlight(line.id);
     statItems[i].onpointerleave = () => chart.highlight(gpu ? "" : state.hover);
-  }
-  if (!preview && !gpu) {
-    hoverEvents.addEventListener("highlight",highlight);
-    if (state.hover) highlight();
   }
   function controls(range) {
     activeZoom = range;
@@ -644,9 +685,12 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     reset.hidden = !range;
     hint.hidden = Boolean(range);
     scope.hidden = !range || series.length < 2;
-    scope.value = range?.runId || "";
-    scope.title = scope.selectedOptions[0]?.textContent || "";
-    for (const [i,line] of series.entries()) {
+    if (!scope.hidden) {
+      if (!scope.length) populateScope();
+      scope.value = range.runId || "";
+      scope.title = scope.selectedOptions[0]?.textContent || "";
+    }
+    if (scope.length) for (const [i,line] of series.entries()) {
       statItems[i].classList.toggle("muted", Boolean(range?.runId && line.id !== range.runId));
     }
   }
@@ -656,27 +700,60 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     chart.setZoom(detail);
   }
   zoomEvents.addEventListener(key, update);
+  let cancelPending, pending;
+  function scheduleSeries(next) {
+    pending = next;
+    root.setAttribute("aria-busy","true");
+    download.disabled = true;
+    cancelPending = queueTraces(next,() => {
+      signal?.remove();
+      publishSeries(next,true);
+      // With fast polling, finish the current pass and keep just the latest
+      // update. Restarting each time could leave a busy dashboard blank.
+      if (pending !== next) return scheduleSeries(pending);
+      pending = cancelPending = null;
+      root.removeAttribute("aria-busy");
+      download.disabled = false;
+    });
+  }
+  if (defer) scheduleSeries(series);
   function updateSeries(editingAxes = false) {
-    const next = seriesFor(key, panel, series);
+    const latest = pending || series;
+    const next = seriesFor(key, panel, latest);
     if (next.length !== series.length || next.some((line,i) =>
       line.id !== series[i].id || line.name !== series[i].name)) return false;
     if (!preview) {
       if (panel !== state.panels.get(key) || (activeZoom ?? null) !== (state.zoom.get(key) ?? null)) return false;
-      if (next.every((line,i) => line.data === series[i].data && line.color === series[i].color &&
-          line.startedAt === series[i].startedAt && line.created === series[i].created)) return true;
+      if (next.every((line,i) => line.samples === latest[i].samples && line.color === latest[i].color &&
+          line.startedAt === latest[i].startedAt && line.created === latest[i].created)) return true;
+      if (pending || needsPreparation(next)) {
+        if (pending) pending = next;
+        else scheduleSeries(next);
+        return true;
+      }
     }
     if (editingAxes && (!axisPreview || panel.axes !== previousAxes)) controls(null);
     axisPreview = editingAxes;
     previousAxes = panel?.axes;
-    series = next;
-    series.forEach((line,i) => updateStat(statItems[i],line));
-    updateLabel();
-    chart.replaceSeries(series, panel?.axes, activeZoom);
+    publishSeries(next);
     return true;
   }
+  function publishSeries(next,refreshLabels = false) {
+    next.forEach((line,i) => {
+      if (refreshLabels || line.samples !== series[i].samples || line.color !== series[i].color || line.label !== series[i].label)
+        updateStat(statItems[i],line);
+    });
+    const labelChanged = next.some((line,i) => line.label !== series[i].label);
+    series = next;
+    if (preview || labelChanged) updateLabel();
+    chart.replaceSeries(series, panel?.axes, activeZoom);
+  }
   let previousAxes = panel?.axes;
-  return {root,updateSeries,dispose() {
+  return {root,updateSeries,highlight,dispose() {
+    cancelPending?.();
     legend?.disconnect();
+    hoverVisibility.unobserve(root);
+    mountedPanels.delete(root);
     hoverEvents.removeEventListener("highlight",highlight);
     zoomEvents.removeEventListener(key, update);
     chart.dispose();
@@ -725,15 +802,19 @@ function empty(title, desc, guide = false) {
   return panel;
 }
 
+function metricSignal() {
+  const signal = el("div","metric-signal");
+  signal.setAttribute("aria-hidden","true");
+  for (let i = 0; i < 5; i++) signal.append(el("i"));
+  return signal;
+}
+
 function metricProgress(loading, key = loading ? "loadingMetrics" : "waiting", hint = "checkLogs") {
   const title = tr(key);
   const panel = empty(title, loading ? "" : tr(hint));
   if (loading) panel.dataset.loading = key;
   panel.classList.add("metric-loading");
-  const signal = el("div","metric-signal");
-  signal.setAttribute("aria-hidden","true");
-  for (let i = 0; i < 5; i++) signal.append(el("i"));
-  panel.querySelector("img").replaceWith(signal);
+  panel.querySelector("img").replaceWith(metricSignal());
   const track = el("div","metric-track"), fill = el("span");
   track.setAttribute("role","progressbar");
   track.setAttribute("aria-label",title);
@@ -918,7 +999,27 @@ function refreshGrid(content,layout) {
   return true;
 }
 
-function render({refreshData = false} = {}) {
+// A search or a layout edit moves existing canvases without recomputing the
+// curves. Dispose removed panels and grid-level listeners as usual.
+function retainPanels(content,groups,replaceKey) {
+  const keep = new Map();
+  const retained = new Set();
+  const visible = new Set();
+  for (const [group,keys] of groups) {
+    if (!state.folded.has(group)) for (const key of keys) visible.add(key);
+  }
+  for (const root of content.querySelectorAll(".card")) {
+    const key = root.dataset.metric;
+    const panel = mountedPanels.get(root);
+    if (!panel || key === replaceKey || !visible.has(key)) continue;
+    keep.set(key,panel);
+    retained.add(panel.dispose);
+  }
+  for (const dispose of disposers.splice(0).reverse()) if (!retained.has(dispose)) dispose();
+  return keep;
+}
+
+function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   const content = $("content");
   const charts = ["workspace","charts"].includes(state.tab);
   const gpu = state.tab === "gpu";
@@ -926,7 +1027,7 @@ function render({refreshData = false} = {}) {
   if (charts || gpu) {
     if (charts) {
       pruneMetrics();
-      rebuildCalculations();
+      if (!layoutOnly) rebuildCalculations();
       const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
       keys = [...state.calculations.keys(), ...metrics];
     } else keys = gpuPanelKeys();
@@ -937,7 +1038,10 @@ function render({refreshData = false} = {}) {
     if (refreshData && refreshGrid(content,layout)) return;
   }
   mountedLayout = layout;
-  while (disposers.length) disposers.pop()();
+  const filt = $("find-metric").value.trim().toLowerCase();
+  const groups = charts && panelSections(keys, filt, state.panelOrder, state.panelGroups, state.pins, panelName, state.groupOrder, state.hiddenPanels);
+  const retained = layoutOnly && charts && selected().length ? retainPanels(content,groups,replaceKey) : null;
+  if (!retained) while (disposers.length) disposers.pop()();
   // Keep the old chart grid in place until its replacement is ready. A layout
   // pass on an empty workspace would clamp the document scroll position to 0.
   if (!["workspace","charts","gpu"].includes(state.tab)) content.replaceChildren();
@@ -960,8 +1064,6 @@ function render({refreshData = false} = {}) {
     }
     return;
   }
-  const filt = $("find-metric").value.trim().toLowerCase();
-  const groups = panelSections(keys, filt, state.panelOrder, state.panelGroups, state.pins, panelName, state.groupOrder, state.hiddenPanels);
   updateLayoutReset();
   if (!groups.size) {
     if (keys.length && keys.every(key => state.hiddenPanels.has(key))) return hiddenEmpty();
@@ -970,7 +1072,7 @@ function render({refreshData = false} = {}) {
     return empty(tr("noRecordedMetrics"),tr("checkLogs"));
   }
   bindPanelSorting(keys);
-  const update = () => { setPref("folded", [...state.folded]); render(); };
+  const update = () => { setPref("folded", [...state.folded]); render({layoutOnly:true}); };
   $("collapse-all").onclick = () => {
     const active = [...content.querySelectorAll(".panel-group")].map(section => section.dataset.group);
     state.folded = active.some(k => !state.folded.has(k)) ? new Set(active) : new Set();
@@ -1000,7 +1102,7 @@ function render({refreshData = false} = {}) {
     if (folded) continue;
     const grid = el("div","grid");
     section.append(grid);
-    for (const key of names) mountPanel(grid,key);
+    for (const key of names) mountPanel(grid,key,retained);
     setGridColumns(grid);
   }
   content.replaceChildren(panels);
@@ -1067,8 +1169,8 @@ $("filter-runs").onclick = openFilters;
 $("add-panel").onclick = () => editCalculation();
 $("find-run").oninput = () => changeRunPage(0);
 $("sort").onchange = () => {setPref("sort",$("sort").value); changeRunPage(0);};
-$("columns").onchange = () => { setPref("cols", $("columns").value); render(); };
-$("find-metric").oninput = render;
+$("columns").onchange = () => { setPref("cols", $("columns").value); render({layoutOnly:true}); };
+$("find-metric").oninput = () => render({layoutOnly:true});
 $("reset-order").onclick = resetLayout;
 $("axis").onchange = () => { state.zoom.clear(); render(); };
 if (globalThis.runatlasDemo) runatlasDemo.start();

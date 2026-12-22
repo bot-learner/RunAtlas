@@ -139,7 +139,6 @@ function detachPanel(card) {
   if (index < 0 || !card?.isConnected) return render();
   const grid = card.parentElement;
   disposers.splice(index,1);
-  mountedPanels.delete(card);
   dispose();
   card.remove();
   const section = grid.closest(".panel-group");

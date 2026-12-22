@@ -120,11 +120,23 @@ function editPanel(key, initialRun = "") {
         sync();
       }, true);
   };
+  let revision = 0, ready = 0, saveRevision = -1;
   function preview() {
+    revision++;
     if (frame) return;
-    frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(async () => {
       frame = 0;
       if (!dialog.open) return;
+      const current = revision;
+      // Let pointer events through during expensive previews. A newer input
+      // cancels the stale computation, leaving the last complete frame visible.
+      const chunks = prepareTraces(seriesFor(key,draft));
+      while (!advanceTraces(chunks)) {
+        await new Promise(resolve => setTimeout(resolve,0));
+        if (current !== revision || !dialog.open) return;
+      }
+      ready = current;
+      if (saveRevision === current && !apply.disabled) return save();
       // Keep both canvas layers mounted while the slider is moving.
       if (panel?.updateSeries(axisPreview)) return;
       panel?.dispose();
@@ -199,12 +211,19 @@ function editPanel(key, initialRun = "") {
   $("panel-form").onsubmit = e => {
     e.preventDefault();
     if (apply.disabled) return;
+    // A quick submit can arrive during a long calculation. Reuse it instead
+    // of starting a synchronous copy on the workspace thread.
+    if (ready === revision) save();
+    else saveRevision = revision;
+  };
+  function save() {
     if (axisPreview) state.zoom.delete(key);
     storePanel(key, draft);
     dialog.close();
-    render();
-  };
+    render({layoutOnly:true,replaceKey:key});
+  }
   dialog.onclose = () => {
+    revision++;
     cancelAnimationFrame(frame);
     panel?.dispose();
     $("panel-preview").replaceChildren();
