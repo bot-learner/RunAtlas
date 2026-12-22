@@ -220,7 +220,7 @@ function editPanel(key, initialRun = "") {
     if (axisPreview) state.zoom.delete(key);
     storePanel(key, draft);
     dialog.close();
-    render({layoutOnly:true,replaceKey:key});
+    refreshPanel(key);
   }
   dialog.onclose = () => {
     revision++;

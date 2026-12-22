@@ -39,6 +39,32 @@ function runPage(runs, index, size) {
     range:total ? (start + 1) + "–" + Math.min(start + size,total) : "0"};
 }
 
+// An absent ID is visible, even if a short run finished between refreshes.
+// Only eye toggles change this preference. Filters and pagination are separate.
+function loadHiddenRuns(runs) {
+  const hidden = getPref("hiddenRuns", null);
+  if (hidden !== null) return new Set(hidden);
+
+  // Migrate the old list of selected IDs once, against this snapshot only.
+  const saved = getPref("chosen", null);
+  if (saved === null) return new Set();
+  const chosen = new Set(saved);
+  const ids = runs.map(run => run.id);
+  const excluded = !chosen.size || ids.some(id => chosen.has(id))
+    ? ids.filter(id => !chosen.has(id)) : [];
+  setPref("hiddenRuns", excluded);
+  return new Set(excluded);
+}
+
+function runShown(run) {
+  return !state.hiddenRuns.has(run.id);
+}
+
+function setRunVisible(id, visible) {
+  if (visible) state.hiddenRuns.delete(id);
+  else state.hiddenRuns.add(id);
+}
+
 function resetRunList() {
   state.runPage = 0;
   const size = getPref("pageSize",15);

@@ -97,6 +97,10 @@ function updateGpuSummary(bar,run) {
   bar.querySelector(".count").textContent = gpuHistory.cards.size;
   bar.querySelector(".readings").textContent = tr("gpuReadings",{n:gpuHistory.count});
   bar.querySelector(".updated").textContent = tr("updated") + " " + new Date(1000*gpuHistory.last).toLocaleTimeString(locale);
+  const warning = bar.querySelector(".gpu-error");
+  const error = run.metadata.gpu_error;
+  warning.hidden = !error;
+  warning.textContent = error ? tr("gpuError") + " · " + error : "";
 }
 
 function renderGpu(content,keys) {
@@ -105,6 +109,12 @@ function renderGpu(content,keys) {
     return metricProgress(true,"loadingGpu");
   }
   if (!gpuHistory.cards.size) {
+    if (run.metadata.gpu_error) {
+      const panel = empty(tr("gpuError"),run.metadata.gpu_error);
+      panel.classList.add("gpu-failed");
+      panel.setAttribute("role","status");
+      return panel;
+    }
     if (run.status === "running" && run.metadata.gpu_count !== 0) {
       return metricProgress(false,"waitingGpu","gpuMissing");
     }
@@ -112,7 +122,8 @@ function renderGpu(content,keys) {
   }
   const bar = el("div","row gpu-summary");
   bar.append(el("strong"),el("span","count"),el("span","readings"),el("span","updated"),
-    el("div","spacer"),button("CSV","action",()=>exportGpu(run),"download"));
+    el("div","spacer"),button("CSV","action",()=>exportGpu(run),"download"),el("div","gpu-error"));
+  bar.lastElementChild.setAttribute("role","status");
   updateGpuSummary(bar,run);
   const grid = el("div","grid gpu-grid");
   bindPanelSorting([], {resizeOnly:true});

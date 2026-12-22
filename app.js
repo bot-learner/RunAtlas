@@ -99,11 +99,11 @@ const state = {
   batch:null, trashCount:0, hover:"",
   calculations:new Map(), derived:new Map(), runFilter:{join:"all",rules:[]}, runPage:0, pageSize:15,
   panels:new Map(), hiddenPanels:new Set(), hiddenGpu:new Set(), summary:null,
-  project:"", runs:[], chosen:new Set(), data:new Map(), pins:new Set(), zoom:new Map(),
+  project:"", runs:[], hiddenRuns:new Set(), data:new Map(), pins:new Set(), zoom:new Map(),
   tab:"workspace", focus:"", auto:true, generation:0, colors:new Map(), folded:new Set(),
   panelOrder:[], panelGroups:new Map(), groupOrder:[], panelWidths:new Map()
 };
-const visibleRun = r => state.chosen.has(r.id) && matchesRules(r,state.runFilter);
+const visibleRun = r => runShown(r) && matchesRules(r,state.runFilter);
 const selected = () => state.runs.filter(r => state.focus ? state.focus === r.id : visibleRun(r));
 const current = () => selected()[0] || state.runs[0];
 const url = id => "/api/projects/" + state.project + "/runs" + (id ? "/" + id : "");
@@ -229,14 +229,22 @@ async function apiResponse(path, data, method = "PATCH", signal) {
     authenticationExpired();
     throw new Error(tr("auth"));
   }
-  if (!response.ok) throw new Error((await response.json()).error);
+  if (!response.ok) {
+    // The connection guard may return an empty body with Retry-After.
+    const detail = await response.json().catch(() => null);
+    const error = new Error(detail?.error || ("HTTP " + response.status + " " + response.statusText));
+    if (response.status === 429 || response.status === 503) {
+      error.retryAfter = Math.max(1, Number(response.headers.get("Retry-After")) || 1);
+    }
+    throw error;
+  }
   return response;
 }
 async function api(path, data, binary = false) {
   const response = await apiResponse(path, data);
   return binary ? response.blob() : response.json();
 }
-function changeProject(project) {
+function changeProject(project, runs) {
   $("hidden-panels").close();
   $("trash-dialog").close();
   state.batch = null;
@@ -244,7 +252,7 @@ function changeProject(project) {
   $("storage-dialog").close();
   state.project = project;
   state.runs = [];
-  state.chosen.clear();
+  state.hiddenRuns = project ? loadHiddenRuns(runs) : new Set();
   state.data.clear();
   state.summary = null;
   gpuHistory = null;
@@ -286,14 +294,14 @@ async function refresh(force = false, pinChange = null) {
     if (generation !== state.generation) return;
     const id = projects.find(p => p.id === requested)?.id || "";
     if (requested && !id) projects = await api("/api/projects?recent=1");
-    const runs = id ? await api("/api/projects/" + id + "/runs") : [];
+    const runs = id ? await fetchRuns(id) : [];
     if (generation !== state.generation) return;
     activity = snapshot.headers.get("X-RunAtlas-Activity");
     const projectsChanged = JSON.stringify(state.projects) !== JSON.stringify(projects);
     state.projects = projects;
     const changed = state.project !== id;
     if (changed) {
-      changeProject(id);
+      changeProject(id,runs);
       while (disposers.length) disposers.pop()();
       $("content").replaceChildren();
     }
@@ -319,11 +327,6 @@ async function refresh(force = false, pinChange = null) {
       for (const key of state.data.keys()) if (!live.has(key)) state.data.delete(key);
       if (state.batch) for (const key of state.batch) if (!live.has(key)) state.batch.delete(key);
       if (!live.size) state.batch = null;
-    }
-    if (!state.runs.length && runs.length) {
-      const previous = getPref("chosen", runs.slice(0, 5).map(r => r.id));
-      state.chosen = new Set(previous.filter(key => runs.some(r => r.id === key)));
-      if (!state.chosen.size && previous.length) state.chosen.add(runs[0].id);
     }
     state.runs = runs;
     if (route && id) {
@@ -373,6 +376,8 @@ async function refresh(force = false, pinChange = null) {
       if (generation !== state.generation) return;
     } else if (redraw) {
       render({refreshData:true});
+      const editor = $("calc-editor");
+      if (editor.open) editor.refreshSources?.();
     } else if (state.tab === "project") refreshProjectTimes();
     animatePin?.();
     restoreScroll(view);
@@ -403,7 +408,7 @@ function matchingRuns() {
   return list.sort((a,b) => (b.pinned_at ?? 0) - (a.pinned_at ?? 0));
 }
 function changeSelection() {
-  setPref("chosen", [...state.chosen]);
+  setPref("hiddenRuns", [...state.hiddenRuns]);
   state.zoom.clear();
   showRuns();
   refresh(true);
@@ -433,32 +438,28 @@ function showRuns({refreshData = false} = {}) {
   $("count").textContent = state.runs.length;
   $("chosen").textContent = tr("shown", {n:state.runs.filter(visibleRun).length});
   $("all").disabled = !list.length;
-  const all = list.length && list.every(r => state.chosen.has(r.id));
+  const all = list.length && list.every(runShown);
   $("all").replaceChildren(icon(all ? "eye" : "hidden"));
   $("all").onclick = () => {
-    for (const run of list) {
-      if (all) state.chosen.delete(run.id);
-      else state.chosen.add(run.id);
-    }
+    for (const run of list) setRunVisible(run.id,!all);
     changeSelection();
   };
   // A new step only changes the sidebar tooltip. Keep the focused/hovered
   // row in place unless the visible list or its controls actually changed.
   const rows = !state.batch && list.length ? JSON.stringify([state.project,state.pinLimitReached,
-    list.map(r => [r.id,r.name,r.notes,r.status,r.pinned_at,state.chosen.has(r.id),state.colors.get(r.id)])]) : null;
+    list.map(r => [r.id,r.name,r.notes,r.status,r.pinned_at,runShown(r),state.colors.get(r.id)])]) : null;
   if (refreshData && rows && rows === displayedRuns) {
     $("runs").querySelectorAll(".run-name").forEach((label,i) => { label.title = runLabelTitle(list[i]); });
     return;
   }
   displayedRuns = rows;
   $("runs").replaceChildren(...list.map(r => {
-    const checked = state.chosen.has(r.id);
+    const checked = runShown(r);
     const row = el("div", "run" + (checked ? " selected" : ""));
     row.onpointerenter = e => {if (e.pointerType !== "touch") scheduleHighlight();};
     row.onpointerleave = scheduleHighlight;
     const show = button(checked ? tr("hideLine") : tr("showLine"), "icon", () => {
-      if (checked) state.chosen.delete(r.id);
-      else state.chosen.add(r.id);
+      setRunVisible(r.id,!checked);
       changeSelection();
     }, checked ? "eye" : "hidden");
     show.setAttribute("aria-pressed", checked);
@@ -525,7 +526,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   const gpu = state.tab === "gpu";
   const initialZoom = axisPreview ? null : state.zoom.get(key);
   let activeZoom = initialZoom;
-  const panel = preview || state.panels.get(key);
+  let panel = preview || state.panels.get(key);
   let series = seriesFor(key, panel);
   const defer = !preview && needsPreparation(series);
   const root = el("section", "card");
@@ -718,13 +719,24 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   }
   if (defer) scheduleSeries(series);
   function updateSeries(editingAxes = false) {
+    const settings = preview || state.panels.get(key);
+    const changed = !preview && (settings !== panel || (activeZoom ?? null) !== (state.zoom.get(key) ?? null));
     const latest = pending || series;
-    const next = seriesFor(key, panel, latest);
+    const next = seriesFor(key, settings, latest);
     if (next.length !== series.length || next.some((line,i) =>
       line.id !== series[i].id || line.name !== series[i].name)) return false;
     if (!preview) {
-      if (panel !== state.panels.get(key) || (activeZoom ?? null) !== (state.zoom.get(key) ?? null)) return false;
-      if (next.every((line,i) => line.samples === latest[i].samples && line.color === latest[i].color &&
+      if (changed) {
+        panel = settings;
+        controls(state.zoom.get(key));
+        root.querySelector(".edit-panel").classList.toggle("custom", Boolean(panel));
+        // A pending poll must not repaint the previous smoothing after Apply.
+        if (pending) {
+          cancelPending();
+          scheduleSeries(next);
+          return true;
+        }
+      } else if (next.every((line,i) => line.samples === latest[i].samples && line.color === latest[i].color &&
           line.startedAt === latest[i].startedAt && line.created === latest[i].created)) return true;
       if (pending || needsPreparation(next)) {
         if (pending) pending = next;
@@ -735,7 +747,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     if (editingAxes && (!axisPreview || panel.axes !== previousAxes)) controls(null);
     axisPreview = editingAxes;
     previousAxes = panel?.axes;
-    publishSeries(next);
+    publishSeries(next,changed);
     return true;
   }
   function publishSeries(next,refreshLabels = false) {
@@ -745,7 +757,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     });
     const labelChanged = next.some((line,i) => line.label !== series[i].label);
     series = next;
-    if (preview || labelChanged) updateLabel();
+    if (preview || refreshLabels || labelChanged) updateLabel();
     chart.replaceSeries(series, panel?.axes, activeZoom);
   }
   let previousAxes = panel?.axes;
@@ -760,6 +772,79 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   }};
 }
 const drafts = new Map();
+const noteWrites = new Map();
+let readingNotes;
+
+async function fetchRuns(project) {
+  const path = "/api/projects/" + project + "/runs";
+  // A list request can start before a save and return after it. Retain the
+  // overlapping edits for this snapshot only, even if the PATCH has finished.
+  const edits = readingNotes = new Map(noteWrites);
+  try {
+    const runs = await api(path);
+    for (const run of runs) {
+      const edit = edits.get(path + "/" + run.id);
+      if (edit) run.notes = edit.notes;
+    }
+    return runs;
+  } finally {
+    if (readingNotes === edits) readingNotes = null;
+  }
+}
+
+function displayRunNotes(run, notes) {
+  run.notes = notes;
+  if ($("find-run").value.trim()) {
+    // Notes are searchable, so matching rows and pagination may change.
+    showRuns();
+    if (state.tab === "table") render();
+    return;
+  }
+  displayedRuns = null;
+  for (const row of document.querySelectorAll("#runs [data-id], .run-table [data-id]")) {
+    if (row.dataset.id === run.id) updateRunNote(row.querySelector(".run-name"), run);
+  }
+}
+
+async function saveRunNotes(run, notes) {
+  const path = url(run.id);
+  const currentRun = () => path === url(run.id) && state.runs.find(r => r.id === run.id);
+  const edit = noteWrites.get(path) ?? {saved:currentRun()?.notes ?? run.notes};
+  edit.notes = notes;
+  noteWrites.set(path, edit);
+  readingNotes?.set(path, edit);
+  drafts.delete(path);
+  const row = currentRun();
+  if (row) displayRunNotes(row, notes);
+
+  // Order repeated saves to the same run without blocking other runs.
+  const send = () => api(path, {notes});
+  const task = edit.tail = edit.tail ? edit.tail.then(send, send) : send();
+  try {
+    const result = await task;
+    edit.saved = notes;
+    const latest = currentRun();
+    // A note increments the server revision. Reuse cached series only when
+    // this PATCH accounts for the entire change (no intervening metrics).
+    if (latest && result.revision === latest.revision + 1) {
+      for (const cache of [state.data.get(run.id), state.summary]) {
+        if (cache?.id === run.id && cache.revision === latest.revision) cache.revision = result.revision;
+      }
+      latest.revision = result.revision;
+      latest.updated = result.updated;
+    }
+  } catch (err) {
+    if (task !== edit.tail) return;
+    edit.notes = edit.saved;
+    const latest = currentRun();
+    if (latest) displayRunNotes(latest, edit.saved);
+    if (!drafts.has(path)) drafts.set(path, notes);
+    showNotice("noteSaveFailed", run.name + " · " + err.message, true);
+  } finally {
+    if (task === edit.tail) noteWrites.delete(path);
+  }
+}
+
 function detail(r) {
   const root = el("section", "detail");
   const row = el("div", "row summary"), name = el("div", "row");
@@ -778,13 +863,8 @@ function detail(r) {
   const path = url(r.id);
   notes.value = drafts.get(path) ?? r.notes;
   notes.oninput = () => drafts.set(path, notes.value);
-  root.append(el("h3","note-heading",tr("noteTitle")),notes, button(tr("saveNotes"), "link", async () => {
-    try {
-      await api(path, {notes:notes.value});
-      drafts.delete(path);
-      await refresh(true);
-    } catch (e) { message(e.message); }
-  }));
+  root.append(el("h3","note-heading",tr("noteTitle")),notes,
+    button(tr("saveNotes"), "link", () => saveRunNotes(r, notes.value)));
   const config = el("section","detail");
   config.append(el("h2","",tr("configTitle")),el("pre","",JSON.stringify(r.config,null,2)));
   const overview = document.createDocumentFragment();
@@ -830,13 +910,40 @@ function metricProgress(loading, key = loading ? "loadingMetrics" : "waiting", h
   return panel.report;
 }
 
+// Opening a large project can require hundreds of reads. Leave room for
+// live writers and stop scheduling batches when the user changes views.
+async function readSeries(paths,generation,filter,read) {
+  const results = [], started = performance.now();
+  const batchSize = 8;
+  for (let offset = 0; offset < paths.length; offset += batchSize) {
+    // Allow a short initial burst, then pace requests below the default 60/s.
+    const wait = started + (offset - 64) * 1000 / 48 - performance.now();
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve,wait));
+    if (generation !== state.generation) return [];
+    const batch = paths.slice(offset,offset + batchSize);
+    const rows = await Promise.all(batch.map(async (path,index) => {
+      for (let attempt = 0; generation === state.generation; attempt++) {
+        try {
+          const response = await apiResponse(path,filter,"POST");
+          return read(response,offset + index);
+        } catch (error) {
+          if (!error.retryAfter || attempt >= 3) throw error;
+          await new Promise(resolve => setTimeout(resolve,1000 * error.retryAfter));
+        }
+      }
+    }));
+    results.push(...rows);
+  }
+  return results;
+}
+
 async function loadMetrics(missing,generation,excluded) {
   if (!missing.length) return [];
   const filter = excluded.size ? {exclude:[...excluded]} : undefined;
   const paths = missing.map(r => url(r.id) + (filter ? "/series" : ""));
   // Keep charts on screen during live updates. Only show progress for uncached views.
   if (selected().some(r => state.data.has(r.id))) {
-    return Promise.all(paths.map(async path => (await apiResponse(path, filter, "POST")).json()));
+    return readSeries(paths,generation,filter,response => response.json());
   }
   return loadWithProgress(paths,generation,"loadingMetrics",filter);
 }
@@ -858,8 +965,7 @@ async function loadWithProgress(paths,generation,key,filter) {
   }
   const delay = setTimeout(draw,150);
   try {
-    return await Promise.all(paths.map(async (path,i) => {
-      const response = await apiResponse(path,filter,"POST");
+    return await readSeries(paths,generation,filter,async (response,i) => {
       const length = Number(response.headers.get("Content-Length"));
       let received = 0;
       let data = response;
@@ -876,7 +982,7 @@ async function loadWithProgress(paths,generation,key,filter) {
       progress[i] = 1;
       if (report && !frame) frame = requestAnimationFrame(draw);
       return result;
-    }));
+    });
   } finally {
     clearTimeout(delay);
     cancelAnimationFrame(frame);
@@ -990,6 +1096,12 @@ function renderTable() {
   }
   $("content").append(table);
 }
+// Keep the grid and its scroll anchors mounted while applying a panel edit.
+function refreshPanel(key) {
+  const root = [...$("content").querySelectorAll(".card")].find(node => node.dataset.metric === key);
+  if (root && !mountedPanels.get(root)?.updateSeries()) render();
+}
+
 function refreshGrid(content,layout) {
   if (!layout || layout !== mountedLayout) return false;
   const cards = [...content.querySelectorAll(".card")];

@@ -23,7 +23,7 @@ function canRefresh() {
   if (document.documentElement?.classList.contains("revealing")) return false;
   if (globalThis.CSS?.supports("selector(select:open)") && document.querySelector("select:open")) return false;
   return state.auto && !document.hidden && !document.body?.classList.contains("sorting") && !document.querySelector(
-    "dialog[open], .plot canvas:active, #page-options:popover-open, #run-menu:popover-open, .chart-menu:popover-open, .legend-menu:popover-open"
+    "dialog[open]:not(#calc-editor), .plot canvas:active, #page-options:popover-open, #run-menu:popover-open, .chart-menu:popover-open, .legend-menu:popover-open"
   ) && document.activeElement?.tagName !== "TEXTAREA";
 }
 
@@ -258,12 +258,8 @@ function runLabelTitle(run) {
   return [run.name, tr(run.status), tr("step") + " " + run.last_step].join(" · ");
 }
 
-// Both the sidebar and table operate on the immutable run ID, even when names are identical.
-function appendRunLabel(row, container, run) {
-  row.dataset.id = run.id;
-  const label = button(run.name, "run-name", () => openRun(run.id));
-  label.replaceChildren(el("span", "run-text", run.name));
-  label.title = runLabelTitle(run);
+function updateRunNote(label, run) {
+  label.querySelector(".run-note")?.remove();
   const notes = run.notes.trim();
   if (notes) {
     const preview = el("span", "run-note", notes);
@@ -271,6 +267,15 @@ function appendRunLabel(row, container, run) {
     label.append(preview);
   }
   label.setAttribute("aria-label", [run.name, notes].filter(Boolean).join(" · "));
+}
+
+// Both the sidebar and table operate on the immutable run ID, even when names are identical.
+function appendRunLabel(row, container, run) {
+  row.dataset.id = run.id;
+  const label = button(run.name, "run-name", () => openRun(run.id));
+  label.replaceChildren(el("span", "run-text", run.name));
+  label.title = runLabelTitle(run);
+  updateRunNote(label, run);
   const more = button(tr("runActions"), "icon run-more", () => showRunMenu(run, more), "more");
   more.setAttribute("aria-label", tr("runActions") + " · " + run.name);
   more.setAttribute("aria-haspopup", "menu");
@@ -298,6 +303,9 @@ function bindRunMenu() {
 }
 
 function showRunMenu(run, anchor, event) {
+  // The row can outlive its original metadata after a background refresh.
+  run = state.runs.find(r => r.id === run.id);
+  if (!run) return;
   const menu = $("run-menu");
   const noteKey = run.notes.trim() || drafts.has(url(run.id)) ? "editNotes" : "addNotes";
   $("menu-name").textContent = run.name;
@@ -413,10 +421,12 @@ function editRun(run, title, point) {
     if (save.disabled) return;
     field.readOnly = save.disabled = true;
     error.textContent = "";
-    const change = rename ? {name:name.value.trim()} : {notes:notes.value};
+    if (!rename) {
+      dialog.close();
+      return saveRunNotes(run, notes.value);
+    }
     try {
-      await api(path, change);
-      if (!rename) drafts.delete(path);
+      await api(path, {name:name.value.trim()});
       // A pending response must not close a different run's editor.
       if (dialog.open && form.onsubmit === submit) dialog.close();
       await refresh(true);
