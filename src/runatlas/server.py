@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import shutil
+import socket
 import sqlite3
 import tempfile
 import threading
@@ -13,6 +14,7 @@ import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from urllib.parse import parse_qsl, quote, urlsplit
 
 from . import __version__, access, resources
@@ -499,7 +501,13 @@ class Dashboard(Activity, ThreadingHTTPServer):
         self.guard = access.Guard(accounts.root.parent)
         self.events = {"owner": self}
         Activity.__init__(self)
+        self._rejected = {}
         ThreadingHTTPServer.__init__(self, address, Handler)
+
+    def server_bind(self):
+        # HTTPServer normally does a reverse DNS lookup, even for loopback.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def process_request(self, request, client_address):
         status = self.guard.accept(request, access.address(client_address[0]))
@@ -509,11 +517,17 @@ class Dashboard(Activity, ThreadingHTTPServer):
                 reason = {403: "Forbidden", 429: "Too Many Requests", 503: "Service Unavailable"}[status]
                 retry = "" if status == 403 else "Retry-After: 1\r\n"
                 request.setblocking(False)
-                request.send(f"HTTP/1.0 {status} {reason}\r\n{retry}Connection: close\r\nContent-Length: 0\r\n\r\n".encode())
+                request.sendall(f"HTTP/1.0 {status} {reason}\r\n{retry}Connection: close\r\nContent-Length: 0\r\n\r\n".encode())
+                # Closing before the client sends its headers can turn a 403
+                # into a TCP reset on Windows. Half-close, then drain a bounded
+                # amount of input without ever blocking the accept loop.
+                request.shutdown(socket.SHUT_WR)
+                if len(self._rejected) < 64:
+                    self._rejected[request] = time.monotonic() + 0.5
+                    return
             except OSError:
                 pass
-            finally:
-                self.shutdown_request(request)
+            self.close_request(request)
             return
         try:
             super().process_request(request, client_address)
@@ -529,6 +543,24 @@ class Dashboard(Activity, ThreadingHTTPServer):
 
     def service_actions(self):
         self.guard.expire()
+        now = time.monotonic()
+        for sock, deadline in list(self._rejected.items()):
+            if now < deadline:
+                try:
+                    if sock.recv(8192):
+                        continue
+                except BlockingIOError:
+                    continue
+                except OSError:
+                    pass
+            self.close_request(sock)
+            del self._rejected[sock]
+
+    def server_close(self):
+        for sock in self._rejected:
+            self.close_request(sock)
+        self._rejected.clear()
+        super().server_close()
 
     def events_for(self, uid):
         with self.activity_changed:

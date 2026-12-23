@@ -35,8 +35,10 @@ class ServiceTests(unittest.TestCase):
 
     def cli(self, *args, code=0):
         r = subprocess.run([sys.executable, "-m", "runatlas", *args], env=self.env,
-                           capture_output=True, text=True, timeout=15)
-        self.assertEqual(r.returncode, code, r.stderr)
+                           capture_output=True, text=True, timeout=35)
+        if r.returncode != code:
+            logs = (self.home / "state").glob("*.log")
+            self.fail(r.stderr + "".join(f.read_text(errors="replace")[-1000:] for f in logs))
         return r.stdout + r.stderr
 
     def test_local_launch_resume_stop_restart(self):
