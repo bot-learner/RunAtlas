@@ -224,7 +224,8 @@ function openExport(runId) {
     if (save.disabled || task) return;
     const format = form.elements.format.value;
     const ids = runs.filter(run => chosen.has(run.id)).map(run => run.id);
-    const filename = project + "-metrics." + format;
+    const report = $("export-report").checked;
+    const filename = project + "-metrics." + (report ? "zip" : format);
     const controller = new AbortController();
     const progress = exportProgress(filename,controller);
     task = {controller,progress};
@@ -233,7 +234,7 @@ function openExport(runId) {
     sync();
     try {
       await saveMetrics("/api/projects/" + project + "/export",filename,
-        {runs:ids,format},controller.signal,progress.report);
+        {runs:ids,format,...(report ? {report:true,language:locale} : {})},controller.signal,progress.report);
       if (current()) dialog.close();
     } catch (e) {
       if (controller.signal.aborted || e.name === "AbortError") return;

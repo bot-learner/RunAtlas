@@ -109,20 +109,72 @@ function fitLegend(head, stats, items, open) {
   }};
 }
 
+// Sample adjacent differences, not distant pairs: downsampling first would
+// make high-frequency jitter look like a smooth trend. Bound work per curve.
+function adaptiveEMA(points, relative, bounds = {}, previous) {
+  const offset = relative ? points[0][0] : 0;
+  const low = bounds.xMin ?? -Infinity, high = bounds.xMax ?? Infinity;
+  const start = traceBound(points,low+offset,false,0);
+  const end = traceBound(points,high+offset,true,0);
+  const count = Math.max(0,end-start);
+  const info = {low,high,count,relative,noise:null,weight:0,strength:0,jump:0};
+  if (count < 20) return info;
+
+  const changes = [];
+  const samples = Math.min(count-2,512);
+  let reversals = 0;
+  for (let i=0;i<samples;i++) {
+    const j = start + 1 + Math.floor(i*(count-2)/samples);
+    const a = points[j][1] - points[j-1][1];
+    const b = points[j+1][1] - points[j][1];
+    changes.push(Math.abs(a));
+    if ((a>0 && b<0) || (a<0 && b>0)) reversals++;
+  }
+  changes.sort((a,b)=>a-b);
+  // Sustained reversals indicate noise. Isolated reversals, plateaus and
+  // monotone schedules should stay sharp, even over very long histories.
+  const typical = changes[Math.floor(samples*.75)];
+  const noise = typical ? Math.min(1, Math.max(0,(reversals/samples-.08)/.55)) : 0;
+  info.noise = noise;
+  info.jump = 5*typical;
+  if (!noise) return info;
+
+  // Interpolate between reference densities to avoid hard threshold jumps.
+  const anchors = [[19,0],[50,.45],[100,.62],[500,.85],[2000,.95],[10000,.98],[30000,.99]];
+  let target = .99;
+  for (let i=1;i<anchors.length;i++) {
+    const [n,w] = anchors[i], [prev,v] = anchors[i-1];
+    if (count<=n) {
+      target = v+(w-v)*(count-prev)/(n-prev);
+      break;
+    }
+  }
+  target *= Math.sqrt(noise);
+  // Ease updates only for growing live data in the same window. A deliberate
+  // zoom or axis change should immediately use the newly visible samples.
+  if (previous && previous.low===low && previous.high===high && previous.relative===relative &&
+      previous.count>=20 && previous.count<count && count<previous.count*1.25) {
+    target = previous.weight + .25*(target-previous.weight);
+  }
+  info.weight = target;
+  info.strength = Math.round(target*100);
+  return info;
+}
+
 // A raw series is replaced on refresh, except GPU readings which append in
 // place. Keep only the latest transform per source array, and compute it on
 // demand so that a below-the-fold raw chart doesn't duplicate every point.
 const transforms = new WeakMap();
-function traceData(points, mode, strength, relative) {
+function traceData(points, mode, strength, relative, jump = 0) {
   const old = transforms.get(points);
   if (old && old.length === points.length && old.mode === mode &&
-      old.strength === strength && old.relative === relative) return old;
+      old.strength === strength && old.jump === jump && old.relative === relative) return old;
   let data;
-  const result = {length:points.length,mode,strength,relative,
+  const result = {length:points.length,mode,strength,relative,jump,
     get ready() { return mode === "raw" || Boolean(data); },
-    get data() { return data ??= smooth(points,mode,strength,relative); },
+    get data() { return data ??= smooth(points,mode,strength,relative,jump); },
     *prepare() {
-      if (!data) data = yield* smoothChunks(points,mode,strength,relative);
+      if (!data) data = yield* smoothChunks(points,mode,strength,relative,jump);
     }};
   transforms.set(points,result);
   return result;
@@ -229,14 +281,14 @@ function* gaussianAverage(points, sigma) {
 
 // Normal chart draws need synchronous data. The editor can pause the same
 // computation between chunks without publishing a partially smoothed curve.
-function smooth(points, mode, strength, relative) {
-  const chunks = smoothChunks(points,mode,strength,relative);
+function smooth(points, mode, strength, relative, jump = 0) {
+  const chunks = smoothChunks(points,mode,strength,relative,jump);
   let step;
   do step = chunks.next(); while (!step.done);
   return step.value;
 }
 
-function* smoothChunks(points, mode, strength, relative) {
+function* smoothChunks(points, mode, strength, relative, jump = 0) {
   if (!points.length) return [];
   let avg = points[0][1], sum = 0;
   const offset = relative ? points[0][0] : 0;
@@ -249,7 +301,10 @@ function* smoothChunks(points, mode, strength, relative) {
     if (index && index % 16384 === 0) yield;
     const step = points[index][0], value = points[index][1];
     if (mode === "ema") {
-      avg = avg * strength / 100 + value * (1 - strength / 100);
+      // Auto follows the jump and its return immediately. Fixed EMA never
+      // receives a jump threshold and keeps the usual recurrence.
+      const sudden = jump && index && Math.abs(value-points[index-1][1])>jump;
+      avg = sudden ? value : avg * strength / 100 + value * (1 - strength / 100);
     } else if (mode === "twema") {
       // Express the full x range in 1000 units so irregularly spaced steps decay differently.
       const delta = index ? (step - points[index-1][0]) * 1000 / span : 0;
@@ -358,6 +413,104 @@ function axisLimits(scale, min, max) {
     : [max - Math.max(span, Math.abs(max) * .01), max];
 }
 
+// Use the union of X coordinates, so a sparse run never hides a denser one.
+// Reject dense spans before allocating and sorting a merged set of samples.
+function axisGaps(lines, axes, low, high) {
+  if (axes.breakMode === "off" || !(low < high)) return [];
+  const manual = axes.breakMode === "manual";
+  const threshold = (high-low)*.30;
+  const sources = lines.map(line => line.points
+    ? {points:line.points,field:0,offset:line.relative && line.points.length ? line.points[0][0] : 0}
+    : traceSource(line));
+  const xs = new Set();
+  for (const {points,field,offset} of sources) {
+    let previous = low, largest = 0;
+    const start = traceBound(points,low+offset,false,field);
+    const end = traceBound(points,high+offset,true,field);
+    if (!manual) {
+      for (let i=start;i<end;i++) {
+        const x = points[i][field]-offset;
+        largest = Math.max(largest,x-previous);
+        previous = x;
+      }
+      if (Math.max(largest,high-previous) <= threshold) return [];
+    }
+    for (let i=start;i<end;i++) xs.add(points[i][field]-offset);
+  }
+  const x = [...xs].sort((a,b)=>a-b);
+  if (manual) {
+    const {gapStart:a,gapEnd:b} = axes;
+    return a < b && x[0] < a && b < x.at(-1) && !x.some(v=>v>a && v<b) ? [[a,b]] : [];
+  }
+  if (x.length < 10) return [];
+  const candidates = [];
+  for (let i=5;i<=x.length-5;i++) {
+    if (x[i]-x[i-1] > threshold) candidates.push(i);
+  }
+  if (!candidates.length) return [];
+  const intervals = x.slice(1).map((v,i)=>v-x[i]).sort((a,b)=>a-b);
+  const mid = Math.floor(intervals.length/2);
+  const median = (intervals[mid]+intervals[intervals.length-1-mid])/2;
+  const span = i => x[i]-x[i-1];
+  const chosen = [];
+  for (const i of candidates.sort((a,b)=>span(b)-span(a))) {
+    if (span(i) > 20*median && chosen.every(j=>Math.abs(i-j)>=5)) chosen.push(i);
+    if (chosen.length === 2) break;
+  }
+  return chosen.sort((a,b)=>a-b).map(i=>[x[i-1],x[i]]);
+}
+
+// The same mapping drives the canvas, pointer hit tests, box zoom and exports.
+function horizontalScale(low,high,left,right,gaps=[],space=32) {
+  const cuts = gaps.filter(([a,b])=>low<a && b<high);
+  const size = Math.min(space,(right-left)/6);
+  const segments = [];
+  const markers = [];
+  const remaining = high-low-cuts.reduce((n,[a,b])=>n+b-a,0);
+  const width = right-left-cuts.length*size;
+  const minimum = cuts.length ? Math.min(65,width/(cuts.length+1)*.7) : 0;
+  let start = low, pixel = left;
+  for (const [a,b] of [...cuts,[high,high]]) {
+    const length = minimum+(width-minimum*(cuts.length+1))*(a-start)/remaining;
+    const end = a===high ? right : pixel+length;
+    segments.push({start,end:a,left:pixel,right:end});
+    if (a!==high) markers.push({a,b,x:end+size/2});
+    start = b;
+    pixel = end+size;
+  }
+  function px(x) {
+    if (!cuts.length) return left+(x-low)/(high-low)*(right-left);
+    const part = segments.find(s=>x<=s.end) ?? segments.at(-1);
+    return part.left+(x-part.start)/(part.end-part.start)*(part.right-part.left);
+  }
+  function fromX(x) {
+    for (const s of segments) {
+      if (x <= s.right) return s.start+Math.max(0,x-s.left)/(s.right-s.left)*(s.end-s.start);
+      if (x <= s.right+size/2) return s.end;
+    }
+    return high;
+  }
+  const crosses = (a,b) => markers.length > 0 && markers.some(m=>a<=m.a && b>=m.b);
+  function ticks(count,integer) {
+    if (!markers.length) return zoomScale(low,high,count,integer);
+    return segments.flatMap(s=>{
+      const n = Math.max(1,Math.floor(count*(s.right-s.left)/width));
+      if (n<=2) return [s.start,s.end];
+      return zoomScale(s.start,s.end,n,integer);
+    });
+  }
+  function labelX(value,pad,width) {
+    let center = Math.max(pad, Math.min(px(value),width-pad));
+    for (const m of markers) {
+      const margin = pad + 14;
+      if (value<=m.a) center = Math.min(center,m.x-margin);
+      if (value>=m.b) center = Math.max(center,m.x+margin);
+    }
+    return center;
+  }
+  return {px,fromX,crosses,markers,segments,ticks,labelX};
+}
+
 // Deep zoom on a nearly constant value (e.g. learning rate) needs extra significant digits.
 function tickText(value, low, high) {
   const digits = Math.ceil(Math.log10(Math.abs(value) / (high - low))) + 2;
@@ -376,8 +529,8 @@ function zoomRect(frame, start, end) {
   const top = vertical ? Math.min(start.y, end.y) : frame.top;
   const bottom = vertical ? Math.max(start.y, end.y) : frame.bottom;
   // Steps are integers. Include both edge steps even for a very narrow selection.
-  const xMin = Math.max(frame.view.xMin, Math.floor(frame.fromX(left)));
-  const xMax = Math.min(frame.view.xMax, Math.ceil(frame.fromX(right)));
+  const xMin = Math.max(frame.view.xMin, frame.continuousX ? frame.fromX(left) : Math.floor(frame.fromX(left)));
+  const xMax = Math.min(frame.view.xMax, frame.continuousX ? frame.fromX(right) : Math.ceil(frame.fromX(right)));
   const yMin = bottom === frame.bottom ? frame.view.yMin : frame.fromY(bottom);
   const yMax = top === frame.top ? frame.view.yMax : frame.fromY(top);
   if (!(xMax > xMin && yMax > yMin)) return null;
@@ -411,7 +564,7 @@ function lineAt(series, frame, point) {
     for (let i = range.start; i < range.end; i++) {
       const p = points[i];
       const bx = frame.px(p[field]-offset), by = frame.py(field === 0 ? p[1] : p.avg);
-      if (ax === undefined) { ax = bx; ay = by; }
+      if (ax === undefined || frame.crosses?.(points[i-1][field]-offset,p[field]-offset)) { ax = bx; ay = by; }
       if (ax > point.x + 6) break;
       if (bx >= point.x - 6) {
         const dx = bx - ax, dy = by - ay;
@@ -431,10 +584,11 @@ function lineAt(series, frame, point) {
 }
 
 const mutedTraceAlpha = .15;
-function traceStyle(id, hover, original) {
-  if (hover && id !== hover) return {alpha:original ? .035 : mutedTraceAlpha, width:original ? 1 : 1.5};
-  if (hover) return {alpha:original ? .28 : 1, width:original ? 1 : 3};
-  return {alpha:original ? .18 : 1, width:original ? 1 : 1.9};
+function traceStyle(id, hover, original, stroke = {}) {
+  const alpha = (original ? stroke.rawOpacity ?? 20 : stroke.opacity ?? 100) / 100;
+  const width = original ? 1 : stroke.width ?? 2;
+  if (hover && id !== hover) return {alpha:alpha * mutedTraceAlpha, width:original ? 1 : width * .75};
+  return {alpha, width:hover && !original ? width + 1 : width};
 }
 
 // Include the neighbouring samples so lines crossing a zoom boundary stay intact.
@@ -449,9 +603,9 @@ function traceWindow(points, x0, x1, field = "x") {
 // Only reduce geometry for the current canvas resolution. Keep both ends and
 // both extrema of each device-pixel column in time order, including spikes.
 // Tooltips, zoom selection and exports still read the full series.
-function columnSamples(points, key, start, end, x0, x1, columns, field = "x") {
+function columnSamples(points, key, start, end, x0, x1, columns, field = "x", pixel) {
   const scale = columns / (x1 - x0);
-  const column = i => Math.floor((points[i][field] - x0) * scale);
+  const column = pixel ? i => Math.floor(pixel(points[i][field])) : i => Math.floor((points[i][field] - x0) * scale);
   const samples = [];
   for (let i = start; i < end;) {
     const first = i, x = column(i);
@@ -473,12 +627,13 @@ function columnSamples(points, key, start, end, x0, x1, columns, field = "x") {
 // Cache one viewport per transform. The same traces can survive a refresh,
 // a new Run selection or a panel reordering without rescanning their history.
 const projections = new WeakMap();
-function projectedTrace(line,key,x0,x1,columns) {
+function projectedTrace(line,key,x0,x1,columns,axis) {
+  const broken = axis?.markers.length ? axis : null;
   const {points,field,offset} = traceSource(line);
   const source = line.samples || points;
   let view = projections.get(source);
-  if (!view || view.x0 !== x0 || view.x1 !== x1 || view.columns !== columns) {
-    view = {x0,x1,columns};
+  if (!view || view.x0 !== x0 || view.x1 !== x1 || view.columns !== columns || view.broken !== broken) {
+    view = {x0,x1,columns,broken};
     projections.set(source,view);
   }
   if (view[key]) return view[key];
@@ -486,7 +641,8 @@ function projectedTrace(line,key,x0,x1,columns) {
   if (!range) return null;
   const {start,end} = range;
   const samples = end - start > columns * 4
-    ? columnSamples(points,field === 0 ? 1 : key,start,end,x0+offset,x1+offset,columns,field)
+    ? columnSamples(points,field === 0 ? 1 : key,start,end,x0+offset,x1+offset,columns,field,
+        broken ? x => broken.px(x-offset) : null)
     : (start === 0 && end === points.length ? points : points.slice(start,end));
   return view[key] = {samples,count:end-start,field,offset};
 }
@@ -532,16 +688,39 @@ function showComparison(tooltip, box, point, rows, active) {
 const themePixelBudget = 6 * 1024 * 1024;
 let cachedThemePixels = 0;
 
-function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false) {
+// Broadcast data coordinates once per frame. Only mounted, visible charts participate.
+const cursorLink = {
+  enabled:false, targets:new Set(), source:null, frame:0,
+  send(source,axis,x,raw) {
+    if (!this.enabled) return;
+    this.source = source;
+    this.position = {axis,x,raw};
+    if (!this.frame) this.frame = requestAnimationFrame(()=>{
+      this.frame = 0;
+      for (const target of this.targets) if (target !== this.source) target(this.position);
+    });
+  },
+  clear(source) {
+    if (!this.source || (source && source !== this.source)) return;
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.source = null;
+    for (const target of this.targets) target(null);
+  }
+};
+
+function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false, linked = false) {
   let layers;
   const [base, cursor] = box.querySelectorAll("canvas");
   const tooltip = box.querySelector(".tip"), badge = box.querySelector(".zoom-range");
   let frame, pointer, drag = null, zoom = initialZoom, animation = 0;
   let hover = "", onScreen = false;
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
-  let measured = false;
+  let measured = false, continuousX = false, gaps = [], expanded = false;
+  const gapButtons = [];
   function measure() {
     if (measured) return;
+    continuousX = series.some(line => line.continuousX);
     layers = traceOrder(series);
     xMin = yMin = Infinity;
     xMax = yMax = -Infinity;
@@ -551,9 +730,15 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       const {low,high,rawLow,rawHigh,first,last} = extent;
       xMin = Math.min(xMin,first);
       xMax = Math.max(xMax,last);
+      if (line.band) for (const [,lo,hi] of line.band) {
+        yMin = Math.min(yMin,lo);
+        yMax = Math.max(yMax,hi);
+      }
       yMin = Math.min(yMin,low,line.original ? rawLow : low);
       yMax = Math.max(yMax,high,line.original ? rawHigh : high);
     }
+    gaps = series.some(line=>line.band) ? [] : axisGaps(series.filter(visible),axes,
+      Math.max(xMin,axes.xMin ?? -Infinity), Math.min(xMax,axes.xMax ?? Infinity));
     measured = true;
   }
   const visible = line => !line.hidden && (!zoom?.runId || zoom.runId === line.id);
@@ -581,8 +766,8 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
   function layout() {
     measure();
     // Keep narrow panels from rounding the data range out to a few very large intervals.
-    const xs = scale(xMin, xMax, Math.max(6, tickCount()), true), ys = scale(yMin, yMax, 5);
-    const [x0,x1] = axisLimits(xs, axes.xMin, axes.xMax);
+    const xs = scale(xMin, xMax, Math.max(6, tickCount()), !continuousX), ys = scale(yMin, yMax, 5);
+    const [x0,x1] = axisLimits(gaps.length ? {start:xMin,end:xMax} : xs, axes.xMin, axes.xMax);
     const [y0,y1] = axisLimits(ys, axes.yMin, axes.yMax);
     const domain = zoom || {xMin:x0, xMax:x1, yMin:y0, yMax:y1};
     const ctx = base.getContext("2d");
@@ -625,20 +810,38 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     discardCache();
     const w = box.clientWidth, h = box.clientHeight;
     if (!w || !h || xMin === Infinity) return;
-    const ctx = prepare(base, w, h);
-    const overlay = prepare(cursor, w, h);
     const {left, top, xMin:x0, xMax:x1, yMin:y0, yMax:y1} = view;
     const right = w - 19, bottom = h - 27;
     if (left >= right || top >= bottom) { frame = null; return; }
-    const px = x => left + (right - left) * (x - x0) / (x1 - x0);
+    const ctx = prepare(base, w, h);
+    const overlay = prepare(cursor, w, h);
+    const axis = horizontalScale(x0,x1,left,right,expanded ? [] : gaps);
+    const {px,fromX,crosses} = axis;
+    const markers = expanded && gaps.length ? [{x:(left+right)/2}] : axis.markers;
+    while (gapButtons.length > markers.length) gapButtons.pop().remove();
+    markers.forEach(({x,a,b},i)=>{
+      if (!gapButtons[i]) {
+        const toggle = el("button","axis-break");
+        toggle.type = "button";
+        toggle.onclick = () => { expanded = !expanded; redraw(); };
+        gapButtons.push(toggle);
+        box.append(toggle);
+      }
+      const toggle = gapButtons[i];
+      toggle.style.left = x+"px";
+      toggle.classList.toggle("expanded",expanded);
+      toggle.textContent = expanded ? tr("foldGap") : "//";
+      toggle.title = expanded ? tr("foldGap") : tr("expandGap",{range:a+" – "+b,span:Number((b-a).toPrecision(8))});
+      toggle.setAttribute("aria-label",toggle.title);
+    });
     const py = y => bottom - (bottom - top) * (y - y0) / (y1 - y0);
-    const fromX = x => x0 + (x1 - x0) * (x - left) / (right - left);
+
     const fromY = y => y0 + (y1 - y0) * (bottom - y) / (bottom - top);
     const clear = (hide = true) => {
       overlay.clearRect(0, 0, w, h);
       if (hide && !tooltip.hidden) tooltip.hidden = true;
     };
-    frame = {view, left, right, top, bottom, px, py, fromX, fromY, overlay, clear, focus};
+    frame = {continuousX, crosses, view, left, right, top, bottom, px, py, fromX, fromY, overlay, clear, focus};
     const styles = getComputedStyle(box);
     const ticks = zoomScale(y0, y1, 5);
     const columns = Math.ceil((right - left) * base.width / w);
@@ -649,15 +852,15 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     let hasTrace = !zoom && !Object.keys(axes).length;
     function plot(ctx, line, key, faded, theme, selected = "") {
       ctx.strokeStyle = ctx.fillStyle = curveColor(line.color, theme);
-      const style = traceStyle(line.id,selected,faded);
+      const style = traceStyle(line.id,selected,faded,line.stroke);
       ctx.globalAlpha = style.alpha;
       // A one-pixel stroke keeps dense, overlapping traces legible. Browsers
       // can draw it without tessellating a wide join for every turn.
-      const trace = projectedTrace(line,key,x0,x1,columns);
+      const trace = projectedTrace(line,key,x0,x1,columns,axis);
       if (!trace) return;
       const {samples:points,count,field,offset} = trace;
       const value = field === 0 ? 1 : key;
-      ctx.lineWidth = !selected && crowded && count > columns ? 1 : style.width;
+      ctx.lineWidth = !selected && crowded && line.stroke?.width == null && count > columns ? 1 : style.width;
       ctx.lineJoin = "round";
       ctx.beginPath();
       // Keep both boundary segments, even when the box falls between two samples.
@@ -676,7 +879,15 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
         }
         hasTrace = low <= y1 && high >= y0;
       }
-      if (field === 0) {
+      if (axis.markers.length) {
+        let previous;
+        for (const p of points) {
+          const x = p[field]-offset, y = p[value];
+          if (previous === undefined || crosses(previous,x)) ctx.moveTo(px(x),py(y));
+          else ctx.lineTo(px(x),py(y));
+          previous = x;
+        }
+      } else if (field === 0) {
         for (const p of points) ctx.lineTo(px(p[0] - offset),py(p[1]));
       } else {
         for (const p of points) ctx.lineTo(px(p.x),py(p[key]));
@@ -737,15 +948,32 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
         ctx.fillText(tickText(value,y0,y1), left - 9, y);
       }
       ctx.textAlign = "center";
-      for (const value of zoomScale(x0, x1, tickCount(), true)) {
-        const x = Math.round(px(value)) + .5;
+      let lastLabel = -Infinity;
+      for (const value of axis.ticks(tickCount(), !continuousX)) {
         const label = tickText(value,x0,x1);
         const pad = ctx.measureText(label).width / 2 + 1;
-        ctx.fillText(label, Math.max(pad, Math.min(x, w - pad)), bottom + 18);
+        const center = axis.labelX(value,pad,w);
+        if (center-pad < lastLabel || axis.markers.some(m=>Math.abs(center-m.x)<pad+13)) continue;
+        ctx.fillText(label, center, bottom + 18);
+        lastLabel = center+pad+4;
       }
       // Clip segments at the border instead of dropping out-of-range Y samples.
       ctx.save();
       ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+      for (const line of layers) {
+        if (!visible(line) || !line.band?.length) continue;
+        ctx.save();
+        ctx.globalAlpha = .17;
+        ctx.fillStyle = curveColor(line.color,theme);
+        ctx.beginPath();
+        for (const [x,lo] of line.band) ctx.lineTo(px(x),py(lo));
+        for (let i=line.band.length-1; i>=0; i--) {
+          const [x,,hi] = line.band[i];
+          ctx.lineTo(px(x),py(hi));
+        }
+        ctx.fill();
+        ctx.restore();
+      }
       for (const line of layers) if (visible(line) && line.original) plot(ctx,line,"value",true,theme);
       for (const line of layers) if (visible(line)) plot(ctx,line,"avg",false,theme);
       ctx.restore();
@@ -790,6 +1018,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     cancelAnimationFrame(animation);
     animation = 0;
     frame?.clear();
+    if (zoom?.runId !== range?.runId) measured = false;
     zoom = range;
     label(range);
     measure();
@@ -809,22 +1038,44 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     animation = requestAnimationFrame(tick);
   }
   const redraw = () => setZoom(zoom, false);
+  // A background tab can lose its canvas pixels without a resize or a data
+  // revision. Repaint from the current series before the next browser paint,
+  // even for paused and finished runs. Never fetch data just to restore a plot.
+  function restorePlot() {
+    if (document.hidden || !onScreen || !box.isConnected) return;
+    pointer = null;
+    tooltip.hidden = true;
+    redraw();
+  }
+  function watchPlot(active) {
+    if (onScreen === active) return;
+    onScreen = active;
+    if (linked) {
+      if (active) cursorLink.targets.add(receive);
+      else { cursorLink.targets.delete(receive); cursorLink.clear(receive); }
+    }
+    const method = active ? "addEventListener" : "removeEventListener";
+    document[method]("visibilitychange", restorePlot);
+    base[method]("contextrestored", restorePlot);
+    cursor[method]("contextrestored", restorePlot);
+    window[method]("themechange", changeTheme);
+  }
   // ResizeObserver runs before paint. On a new grid, draw nearby cards in
   // that first frame rather than waiting for the first intersection event.
   const observer = new ResizeObserver(() => {
     if (!onScreen) {
       const rect = box.getBoundingClientRect();
       if (rect.bottom < -250 || rect.top > innerHeight + 250) return;
-      onScreen = true;
+      watchPlot(true);
     }
-    redraw();
+    if (!document.hidden) redraw();
   });
   observer.observe(box);
-  const visibility = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
-    if (entry.isIntersecting) {
+  const visibility = new IntersectionObserver(entries => {
+    if (!box.isConnected) return;
+    watchPlot(entries.at(-1).isIntersecting);
+    if (onScreen) {
       observer.observe(box);
-      window.addEventListener("themechange", changeTheme);
     } else {
       discardCache();
       cancelDrag();
@@ -833,10 +1084,50 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       pointer = null;
       frame = null;
       observer.unobserve(box);
-      window.removeEventListener("themechange", changeTheme);
     }
   }, {rootMargin:"250px"});
   visibility.observe(box);
+  function receive(position) {
+    if (!frame || !onScreen || drag || pointer || animation) return;
+    frame.clear();
+    if (!position || (axes.axis ?? "step") !== position.axis) return;
+    const {x,raw} = position;
+    const {overlay:ctx,view,px,py,top,bottom,left,right} = frame;
+    if (x<view.xMin || x>view.xMax || (!expanded && gaps.some(([a,b])=>x>a && x<b))) return;
+    const at = px(x);
+    ctx.save();
+    ctx.strokeStyle = getComputedStyle(box).getPropertyValue("--axis");
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(at,top); ctx.lineTo(at,bottom); ctx.stroke();
+    ctx.font = "11px system-ui";
+    const surface = getComputedStyle(box).getPropertyValue("--surface");
+    let y = top + 5;
+    for (const line of layers) {
+      if (!visible(line)) continue;
+      const {points,field,offset} = traceSource(line);
+      if (!points.length || x+offset<points[0][field] || x+offset>points.at(-1)[field]) continue;
+      const sample = nearest(points,x+offset,field);
+      const step = sample[field]-offset;
+      if (step<view.xMin || step>view.xMax || frame.crosses(Math.min(x,step),Math.max(x,step))) continue;
+      const value = field === 0 ? sample[1] : raw ? sample.value : sample.avg;
+      const ink = curveColor(line.color);
+      ctx.fillStyle = ink;
+      if (py(value)>=top && py(value)<=bottom) {
+        ctx.beginPath(); ctx.arc(px(step),py(value),3,0,2*Math.PI); ctx.fill();
+      }
+      if (y+17>bottom) break;
+      const label = numberText(step)+" · "+numberText(value);
+      const width = ctx.measureText(label).width+12;
+      const start = Math.max(left,at+width+7<=right ? at+7 : at-width-7);
+      ctx.fillStyle = surface;
+      ctx.fillRect(start,y,width,17);
+      ctx.fillStyle = ink;
+      ctx.fillRect(start,y,2,17);
+      ctx.fillText(label,start+6,y+12);
+      y+=18;
+    }
+    ctx.restore();
+  }
   function local(e) {
     const rect = base.getBoundingClientRect();
     const x = (e.clientX - rect.left) * box.clientWidth / rect.width;
@@ -848,6 +1139,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     };
   }
   base.onpointerdown = e => {
+    if (linked) cursorLink.clear(receive);
     if (!onZoom || !frame || drag || e.button !== 0 || !e.isPrimary) return;
     pointer = null;
     if (animation) setZoom(zoom, false);
@@ -884,7 +1176,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       overlay.restore();
       return;
     }
-    if (!compare) { pointer = null; return; }
+    if (!compare) { pointer = null; if (linked) cursorLink.clear(receive); return; }
     pointer = e;
     const pos = fromX(x);
     overlay.strokeStyle = getComputedStyle(box).getPropertyValue("--axis");
@@ -898,6 +1190,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       const {points,field,offset} = traceSource(line);
       const sample = nearest(points,pos+offset,field);
       const p = field === 0 ? {x:sample[0]-offset,avg:sample[1],value:sample[1]} : sample;
+      if (frame.crosses(Math.min(pos,p.x),Math.max(pos,p.x))) continue;
       if (px(p.x) < frame.left || px(p.x) > frame.right) continue;
       // Sparse curves still have a meaningful nearest sample between their endpoints.
       if ((pos + offset < points[0][field] || pos + offset > points.at(-1)[field]) && Math.abs(px(p.x) - x) > 35) continue;
@@ -909,6 +1202,10 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       const row = {line, p, value, distance:Math.hypot(px(p.x) - x, y - point.y)};
       rows.set(line, row);
       if (!active || row.distance <= active.distance) active = row;
+    }
+    if (linked) {
+      if (active) cursorLink.send(receive,axes.axis ?? "step",active.p.x,e.altKey);
+      else cursorLink.clear(receive);
     }
     if (!active) { tooltip.hidden = true; return; }
     // At equal distance pick the top stroke, but list rows in legend order.
@@ -927,6 +1224,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     if (drag?.pointerId === e.pointerId) redraw();
   };
   base.onpointerleave = () => {
+    if (linked) cursorLink.clear(receive);
     pointer = null;
     if (!drag) frame?.focus();
   };
@@ -943,29 +1241,34 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     if (onScreen && frame && !animation && !drag) frame.focus();
   }
   function snapshot() {
-    return {domain:layout(), zoom, series:series.filter(visible)};
+    return {domain:layout(), zoom, series:series.filter(visible), gaps:expanded ? [] : gaps};
   }
-  function replaceSeries(next, bounds = {}, range) {
+  function replaceSeries(next, bounds = {}, range, animate = false) {
     series = next;
+    if (axes.breakMode !== bounds.breakMode || axes.gapStart !== bounds.gapStart ||
+        axes.gapEnd !== bounds.gapEnd || axes.axis !== bounds.axis) expanded = false;
     axes = bounds;
     measured = false;
     // A request started before pointerdown can finish mid-drag. Finish the
     // selection in the original coordinates, then paint the latest samples.
     if (drag) return;
-    if (!preview && !onScreen) {
+    if (!preview && (!onScreen || document.hidden)) {
       zoom = range;
       discardCache();
       return;
     }
     const compare = pointer && !tooltip.hidden;
-    setZoom(range, false);
+    setZoom(range, animate);
     if (compare) base.onpointermove(pointer);
   }
   return {setZoom, highlight, snapshot, replaceSeries, dispose() {
     window.removeEventListener("keydown", escape);
     cancelAnimationFrame(animation);
-    window.removeEventListener("themechange", changeTheme);
+    watchPlot(false);
     discardCache();
+    for (const toggle of gapButtons) toggle.remove();
+    cursorLink.targets.delete(receive);
+    if (linked) cursorLink.clear(receive);
     visibility.disconnect();
     observer.disconnect();
   }};
