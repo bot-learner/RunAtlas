@@ -1,6 +1,7 @@
 """RunAtlas local HTTP API and dashboard. No files are served from the data directory."""
 import csv
 import io
+from itertools import groupby
 import json
 import logging
 import os
@@ -16,7 +17,7 @@ from urllib.parse import parse_qsl, quote, urlsplit
 
 from . import __version__, access, resources
 from .accounts import AccountError, Accounts, SESSION_SECONDS, public_user
-from .distribution import WHEEL, wheel
+from .distribution import WHEEL, dashboard_html, report_template, wheel
 from .storage import DB, Conflict, Store, get_run, identifier, project_dirs
 
 WEB = Path(__file__).with_name("web")
@@ -82,9 +83,42 @@ def write_metrics(conn, runs, output):
     output.write(text.getvalue().encode())
 
 
+def write_report(conn, project, runs, language, output):
+    # Stream the same transaction as the CSVs, without collecting all points in RAM.
+    def encode(value):
+        return json.dumps(value, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c").encode()
+
+    before, after = report_template().split("{{snapshot}}")
+    output.write(before.encode())
+    meta = {"project": project, "language": language, "created": int(time.time())}
+    output.write(encode(meta)[:-1] + b',"runs":[')
+    for index, (key, name) in enumerate(runs):
+        if index:
+            output.write(b",")
+        output.write(encode({"id": key, "name": name})[:-1] + b',"series":{')
+        rows = conn.execute("SELECT metric,step,value FROM points WHERE run=? ORDER BY metric,step", (key,))
+        for i, (metric, samples) in enumerate(groupby(rows, lambda row: row[0])):
+            if i:
+                output.write(b",")
+            output.write(encode(metric) + b":[")
+            buf = bytearray()
+            for j, (_, step, value) in enumerate(samples):
+                if j:
+                    buf.extend(b",")
+                buf.extend(encode([step, value]))
+                if len(buf) >= 65536:
+                    output.write(buf)
+                    buf.clear()
+            output.write(buf + b"]")
+        output.write(b"}}")
+    output.write(b"]}")
+    output.write(after.encode())
+
+
 def export_runs(store, project, data, output):
     ids = data.get("runs")
     fmt = data.get("format", "csv")
+    report = data.get("report") is True
     if not isinstance(ids, list) or not ids or fmt not in ("csv", "zip"):
         raise ValueError("Select runs and a CSV or ZIP format")
     if len({identifier(key) for key in ids}) != len(ids):
@@ -92,20 +126,28 @@ def export_runs(store, project, data, output):
     with store.connection(project) as conn:
         # A single snapshot keeps values consistent even while training continues.
         conn.execute("BEGIN")
-        runs = []
+        runs, names = [], []
         for key in ids:
             row = conn.execute("SELECT name FROM active_runs WHERE id=?", (key,)).fetchone()
             if not row:
                 raise KeyError("Run not found")
+            names.append((key, row["name"]))
             runs.append((key, csv_text(row["name"])))
-        if fmt == "csv":
+        if fmt == "csv" and not report:
             write_metrics(conn, runs, output)
         else:
             with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                # IDs are validated. Numbering avoids collisions on case-insensitive filesystems.
-                for index, run in enumerate(runs, 1):
-                    with archive.open(f"{index:03}-{run[0]}.csv", "w", force_zip64=True) as member:
-                        write_metrics(conn, [run], member)
+                if fmt == "csv":
+                    with archive.open("metrics.csv", "w", force_zip64=True) as member:
+                        write_metrics(conn, runs, member)
+                else:
+                    for index, run in enumerate(runs, 1):
+                        with archive.open(f"{index:03}-{run[0]}.csv", "w", force_zip64=True) as member:
+                            write_metrics(conn, [run], member)
+                if report:
+                    with archive.open("report.html", "w", force_zip64=True) as member:
+                        write_report(conn, project, names, data.get("language", "en"), member)
+                return "zip"
     return fmt
 
 
@@ -205,6 +247,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if method == "GET" and path in STATIC:
             filename, mime = STATIC[path]
+            if filename == "index.html":
+                return self.reply(dashboard_html().encode("utf-8"), mime=mime)
             return self.reply((WEB / filename).read_bytes(), mime=mime)
         # Only the application package is public. No filesystem browsing or project data.
         if method == "GET" and path in ("/sdk/", "/sdk"):

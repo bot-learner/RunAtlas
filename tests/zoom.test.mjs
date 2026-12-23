@@ -37,13 +37,14 @@ test("dense columns preserve endpoints and both extrema in order without changin
   assert.equal(ui.traceWindow([],0,1),null);
 });
 
-test("hover switches strokes on the cursor canvas without repainting the base chart", () => {
-  let resize;
+function mountedChart() {
+  let resize, intersect;
+  const document = Object.assign(new EventTarget(), {hidden:false,documentElement:{dataset:{theme:"light"}}});
   const chart = createContext({
-    ResizeObserver:class { constructor(fn) { resize = fn; } observe() {} disconnect() {} },
-    IntersectionObserver:class { observe() {} disconnect() {} },
-    window:{devicePixelRatio:1, removeEventListener() {}}, innerHeight:800, cancelAnimationFrame() {},
-    document:{documentElement:{dataset:{theme:"light"}}},
+    ResizeObserver:class { constructor(fn) { resize = fn; } observe() {} unobserve() {} disconnect() {} },
+    IntersectionObserver:class { constructor(fn) { intersect = fn; } observe() {} disconnect() {} },
+    window:Object.assign(new EventTarget(), {devicePixelRatio:1}), innerHeight:800, cancelAnimationFrame() {},
+    document,
     getComputedStyle:() => ({getPropertyValue:() => "grid"}),curveColor:c => c
   });
   runInContext(readFileSync(new URL("../src/runatlas/web/chart.js",import.meta.url),"utf8"),chart);
@@ -53,14 +54,57 @@ test("hover switches strokes on the cursor canvas without repainting the base ch
       setTransform() {},measureText:() => ({width:20}),beginPath() {},moveTo() {},lineTo() {},
       fillText() {},save() {},restore() {},rect() {},clip() {},fillRect() {}
     };
-    return {getContext:() => ctx,ctx};
+    return Object.assign(new EventTarget(), {getContext:() => ctx,ctx});
   };
   const base = canvas(), cursor = canvas();
-  const box = {clientWidth:300,clientHeight:160,getBoundingClientRect:() => ({top:0,bottom:160}),
-    querySelectorAll:() => [base,cursor],querySelector:() => ({})};
+  const box = {isConnected:true,clientWidth:300,clientHeight:160,getBoundingClientRect:() => ({top:0,bottom:160}),
+    querySelectorAll:() => [base,cursor],querySelector:() => ({style:{setProperty() {}},querySelector:()=>({})})};
   const data = Array.from({length:5000},(_,x) => ({x,avg:Math.sin(x),value:Math.cos(x)}));
   const model = chart.drawChart(box,["red","blue"].map(id => ({id,color:id,data,original:true})));
   resize();
+  return {base,cursor,model,data,document,intersect,resize,box};
+}
+
+test("tab return and canvas restoration recover the zoomed plot without a new sample", () => {
+  const {base,cursor,model,document,intersect,resize,box} = mountedChart();
+  const range = {xMin:200,xMax:4000,yMin:-1,yMax:1,runId:"red"};
+  model.setZoom(range,false);
+  const strokes = [...base.ctx.strokes];
+  assert.equal(strokes.at(-1),"red");
+  assert.ok(!strokes.includes("blue"));
+  document.hidden = true;
+  base.ctx.clearRect();
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(base.ctx.strokes,[]);
+  document.hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(base.ctx.strokes,strokes);
+  assert.equal(model.snapshot().zoom,range);
+  for (const layer of [base,cursor]) {
+    base.ctx.clearRect();
+    layer.dispatchEvent(new Event("contextrestored"));
+    assert.deepEqual(base.ctx.strokes,strokes);
+  }
+  box.clientWidth = 1;
+  resize();
+  assert.deepEqual(base.ctx.strokes,strokes);
+  box.clientWidth = 300;
+  intersect([{isIntersecting:false}]);
+  base.ctx.clearRect();
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(base.ctx.strokes,[]);
+  intersect([{isIntersecting:false},{isIntersecting:true}]);
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(base.ctx.strokes,strokes);
+  model.dispose();
+  base.ctx.clearRect();
+  document.dispatchEvent(new Event("visibilitychange"));
+  base.dispatchEvent(new Event("contextrestored"));
+  assert.deepEqual(base.ctx.strokes,[]);
+});
+
+test("hover switches strokes on the cursor canvas without repainting the base chart", () => {
+  const {base,cursor,model,data} = mountedChart();
   assert.deepEqual(base.ctx.strokes.slice(-4),["red","blue","red","blue"]);
   base.ctx.clearRect = () => assert.fail("hover cleared the base chart");
   for (const id of ["blue","red","blue"]) {
@@ -70,6 +114,22 @@ test("hover switches strokes on the cursor canvas without repainting the base ch
   model.highlight("");
   assert.deepEqual(cursor.ctx.strokes,[]);
   assert.equal(model.snapshot().series[0].data,data);
+  model.dispose();
+});
+
+test("a refresh finishing in the background keeps the last frame until the new zoomed traces can paint", () => {
+  const {base,model,document,data} = mountedChart();
+  const range = {xMin:200,xMax:4000,yMin:-1,yMax:1,runId:"red"};
+  model.setZoom(range,false);
+  document.hidden = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  model.replaceSeries([{id:"red",color:"green",data},{id:"blue",color:"blue",data}],{},range);
+  assert.equal(base.ctx.strokes.at(-1),"red");
+  document.hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(base.ctx.strokes.at(-1),"green");
+  assert.ok(!base.ctx.strokes.includes("blue"));
+  assert.equal(model.snapshot().zoom,range);
   model.dispose();
 });
 

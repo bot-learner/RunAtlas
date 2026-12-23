@@ -147,8 +147,12 @@ function requiredInputs() {
 
 function excludedMetrics() {
   const needed = requiredInputs();
-  if (state.xChoice === "epoch") { needed.add("epoch"); needed.add("train/epoch"); }
-  if (state.xChoice?.startsWith("metric:")) needed.add(state.xChoice.slice(7));
+  for (const [key,panel] of state.panels ?? []) {
+    if (state.hiddenPanels.has(key)) continue;
+    const axis = panel.axes?.axis;
+    if (axis === "epoch") { needed.add("epoch"); needed.add("train/epoch"); }
+    if (axis?.startsWith("metric:")) needed.add(axis.slice(7));
+  }
   for (const run of state.runs ?? []) {
     for (const metrics of Object.values(run.metadata?.panels ?? {})) {
       for (const key of metrics) needed.add(key);
@@ -273,22 +277,28 @@ function editCalculation(key) {
       error.textContent = tr("formulaError");
       return clearPreview();
     }
-    const runs = selected(), series = [];
+    const runs = selected(), series = [], panel = state.panels?.get(key);
     let points = 0;
     for (const run of runs) {
       let raw = calculatePoints(parsed,inputs,source => panelPoints(run.id,source));
-      if (state.axisMetric) raw = projectX(raw,coordinatesFor(run.id,state.axisMetric));
+      const axis = panel?.axes?.axis ?? "step";
+      const customX = axis === "epoch" || axis.startsWith("metric:");
+      if (customX) raw = projectX(raw,coordinatesFor(run.id,axis));
       if (!raw.length) continue;
       points += raw.length;
-      const relative = $("axis").value === "relative";
-      const samples = traceData(raw,"raw",0,relative);
-      series.push({id:run.id,name:run.name,color:state.colors.get(run.id),mode:"raw",original:false,
+      const relative = axis === "relative";
+      series.push({id:run.id,name:run.name,color:state.colors.get(run.id),
         startedAt:run.metadata?.started_at,created:run.created,
-        label:tr("raw"),continuousX:!!state.axisMetric,points:raw,relative,samples,get data() { return samples.data; }});
+        continuousX:customX,points:raw,relative,get data() { return this.samples.data; }});
     }
     if (!series.length) {
       error.textContent = tr("noOverlap");
       return clearPreview();
+    }
+    for (const line of series) {
+      const opts = effectiveSmoothing(panel,line.id,line.points,line.relative);
+      Object.assign(line,opts,{label:smoothingLabel(opts),
+        samples:traceData(line.points,opts.mode,opts.strength,line.relative,opts.adaptive?.jump)});
     }
     if (previewChart) previewChart.replaceSeries(series);
     else {
@@ -304,9 +314,10 @@ function editCalculation(key) {
     const download = $("calc-export");
     if (!download.firstChild || download.dataset.title !== titleText) {
       download.dataset.title = titleText;
-      download.replaceChildren(chartExportButton(previewChart,titleText));
+      download.replaceChildren(chartExportButton(previewChart,titleText,false,xTitle(state.panels?.get(key)?.axes?.axis ?? "step")));
     }
-    $("calc-count").textContent = tr("raw") + " · " + tr("formulaPreview",{n:series.length,total:runs.length,points});
+    const labels = new Set(series.map(line => line.label));
+    $("calc-count").textContent = (labels.size > 1 ? tr("mixed") : series[0].label) + " · " + tr("formulaPreview",{n:series.length,total:runs.length,points});
     const title = name.value.trim();
     if (sources.some(id => panelName(id) === title) || state.hiddenPanels.has(title) ||
         [...state.calculations].some(([id,def]) => id !== key && def.name === title)) {

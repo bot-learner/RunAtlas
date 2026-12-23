@@ -5,14 +5,19 @@ body.project-home header :is(.project,.project-slash,#menu),body.project-home .l
 .project-home #projects-home {color:white;font-weight:600}
 #project-hub {display:grid;grid-template-columns:228px minmax(0,1fr);min-height:calc(100dvh - var(--top))}
 .project-sidebar {background:var(--paper);border-right:1px solid var(--line);padding:22px 12px;min-width:0}
+@media(min-width:1001px) {
+  .project-sidebar {display:flex;flex-direction:column;position:sticky;top:var(--top);height:calc(100dvh - var(--top))}
+  #project-shortcuts {overflow:auto}
+  .project-sidebar .open-about {margin-top:auto;flex-shrink:0}
+}
 .local-title {padding:0 10px 20px;gap:10px}
 .local-title strong {font-weight:600}
-#project-scopes button,#project-shortcuts a {
+#project-scopes button,#project-shortcuts a,.project-sidebar .open-about {
   width:100%;display:flex;align-items:center;justify-content:flex-start;gap:10px;
   border-radius:6px;padding:9px 10px;font-size:13px;color:var(--subtle)
 }
 #project-scopes b {margin-left:auto;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
-#project-scopes button:hover,#project-shortcuts a:hover {background:var(--control-hover)}
+#project-scopes button:hover,#project-shortcuts a:hover,.project-sidebar .open-about:hover {background:var(--control-hover)}
 #project-scopes button[aria-pressed=true] {color:var(--teal);background:var(--wash);font-weight:600}
 #project-shortcuts:not(:empty) {border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
 #project-shortcuts h3 {font-size:12px;color:var(--muted);font-weight:550;margin:0 10px 5px}
@@ -115,7 +120,7 @@ p.project-description {color:var(--subtle)}
   .catalog,.project-summary {padding:22px 14px}
   #project-hub {display:block}
   .project-sidebar {border-bottom:1px solid var(--line);border-right:0;padding:6px 12px}
-  .local-title,#project-shortcuts {display:none}
+  .local-title,#project-shortcuts,.project-sidebar .open-about {display:none}
   #project-scopes {display:flex;gap:4px;overflow:auto}
   #project-scopes button {width:auto;flex:none}
   #projects-home {display:inline}

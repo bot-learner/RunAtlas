@@ -167,6 +167,12 @@ function editAnalysis(index = -1) {
     field.append(select);
     right.append(field);
   }
+  const relativeNote = el("p","axis-note",tr("relativeHelp"));
+  relativeNote.id = "stat-relative-note";
+  axis.setAttribute("aria-describedby",relativeNote.id);
+  const relativeTip = el("span","relative-tip",tr("relativeHelp"));
+  relativeTip.setAttribute("role","tooltip");
+  axis.parentElement.append(relativeNote,relativeTip);
   const hint = el("p","stat-coverage");
   hint.setAttribute("role","status");
   right.append(hint);
@@ -193,6 +199,7 @@ function editAnalysis(index = -1) {
     metric.value = value;
     if (catalog) preferred = value;
     syncAxis(axis,keys,axis.value,tr("statPlaceholder"));
+    relativeNote.hidden = axis.value !== "relative";
     metric.disabled = axis.disabled = !keys.length;
     apply.disabled = !coverage || !shading.value;
     hint.textContent = loadError || (!items.length ? tr("noStatRuns") : !chosen.size ? tr("pickStatRuns") :

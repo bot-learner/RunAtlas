@@ -57,6 +57,22 @@ test("workspace and individual run navigation have distinct destinations", () =>
   assert.deepEqual(tabs("project"),["project","workspace","table","statistics"]);
   assert.deepEqual(tabs("run"),["overview","charts","gpu","logs","files","media"]);
   assert.equal(rail.includes('id="project-overview"'),false);
+  assert.match(rail,/aria-controls="about-dialog"/);
+});
+
+test("About keeps the experiment open when visiting project resources", () => {
+  const html=readFileSync(new URL("../src/runatlas/web/index.html",import.meta.url),"utf8");
+  const about=html.match(/<dialog id="about-dialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+  const links=Array.from(about.matchAll(/<a href="([^"]+)"[^>]*>/g));
+  const urls=links.map(m=>m[1]);
+  assert.ok(urls.includes("https://github.com/bot-learner/RunAtlas"));
+  assert.ok(urls.includes("https://pypi.org/project/runatlas/"));
+  assert.ok(urls.includes("https://github.com/bot-learner/RunAtlas/issues"));
+  assert.ok(urls.includes("https://github.com/bot-learner/RunAtlas/discussions"));
+  for (const [link] of links) {
+    assert.match(link,/target="_blank"/);
+    assert.match(link,/rel="noopener noreferrer"/);
+  }
 });
 
 test("run navigation keeps the original entry, including the view restored on return", () => {

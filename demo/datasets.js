@@ -36,6 +36,16 @@ export const examples = [
       ["a2c", "A2C", "Shared encoder", 0.0007, "finished", 700, 0.62],
       ["ppo-short", "PPO · short rollout", "128 transitions", 0.0001, "stopped", 248, 0.55]
     ]
+  },
+  {
+    id:"axis-break", name:"X-axis break · Critic loss",
+    description:"Compare the same synthetic loss on a full, broken and relative step axis.",
+    model:"Offline critic", batch:64, gpu:"Virtual GPU", devices:1,
+    trials:[
+      ["early-a","Early A","Steps 1717–1726",0.001,"finished",1726,1,{first_step:1717}],
+      ["early-b","Early B","Steps 1717–1726",0.001,"finished",1726,1,{first_step:1717}],
+      ["late","Late","Steps 3665–3674",0.001,"finished",3674,1,{first_step:3665}]
+    ]
   }
 ];
 

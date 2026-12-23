@@ -1,4 +1,28 @@
-#axis {max-width:175px}
+.panel-horizontal {margin:0 0 12px;position:relative}
+#break-field>span {border-bottom:1px dotted var(--muted);cursor:help}
+#break-help,.relative-tip {
+  display:none;position:absolute;bottom:calc(100% + 7px);right:0;width:100%;z-index:4;
+  padding:10px 12px;border:1px solid var(--border);border-radius:7px;
+  background:var(--surface);color:var(--ink);box-shadow:0 4px 16px #0002;
+  font-size:12px;line-height:1.5;white-space:pre-line;pointer-events:none
+}
+.stat-control:has(.relative-tip) {position:relative}
+:is(.panel-horizontal,.stat-control):has(select:open option[value="relative"]:hover) > .relative-tip {
+  display:block;color:var(--ink);font-weight:400
+}
+#break-field.help-ready + #break-help {display:block}
+#break-field:has(select:open) + #break-help {display:block}
+@supports not selector(select:open) {
+  #break-field:focus-within + #break-help {display:block}
+}
+.panel-horizontal select {margin-top:4px}
+#axis-note:not(:empty),#gap-error {margin:8px 0}
+#gap-error {color:var(--error)}
+.card-footer .axis-label {min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plot .axis-break {position:absolute;bottom:1px;transform:translateX(-50%);height:23px;min-width:24px;
+  font:bold 14px system-ui;color:var(--teal);background:var(--wash);letter-spacing:1px;z-index:1}
+.plot .axis-break:hover {background:var(--tint);color:var(--blue)}
+.plot .axis-break.expanded {bottom:29px;font-size:11px;padding:0 6px}
 .axis-note {font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .axis-note strong,.detail p.warning {color:var(--error)}
 .history summary,.stat-groups summary {cursor:pointer;font-weight:600;overflow-wrap:anywhere}

@@ -1,5 +1,5 @@
 """RunAtlas experiment tracking. Call init once before using the module shortcuts."""
-__version__ = "0.9.0b1"
+__version__ = "0.9.0b2"
 
 from .client import Client, Run, current_run, init
 from .delivery import outbox

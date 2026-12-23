@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {createContext, runInContext} from "node:vm";
 
 const ui = createContext({
-  Blob, tr:k=>k, $:()=>({value:"relative"}), curveColor:key=>key,
+  Blob, tr:k=>k, curveColor:key=>key,
   getComputedStyle:()=>({getPropertyValue:()=>"#fff"}),
   document:{createElement:()=>({getContext:()=>({measureText:s=>({width:s.length*8})})})}
 });
@@ -22,7 +22,7 @@ test("zoomed exported traces keep both boundary neighbours and the active smooth
   const domain = {xMin:12,xMax:18,yMin:0,yMax:5};
   const data = [0,10,20,30].map(x=>({x,avg:2,value:4}));
   const run = {id:"id1",name:"run",color:"#112233",label:"EMA",data};
-  const fig = ui.chartFigure("loss",{domain,zoom:domain,series:[{...run,original:true}]});
+  const fig = ui.chartFigure("loss",{domain,zoom:domain,series:[{...run,original:true}]},"relative");
   const [raw,avg] = fig.traces;
   assert.equal(raw.points.length,2);
   assert.ok(raw.points[0][0]<fig.area.x && raw.points[1][0]>fig.area.x+fig.area.width);
@@ -56,4 +56,33 @@ test("PDF cross-reference offsets use bytes for binary objects",async ()=>{
   assert.equal(entries[0],"xref");
   assert.equal(entries[1],"0 4");
   for (let i=1;i<=3;i++) assert.ok(text.startsWith(i+" 0 obj",Number(entries[i+2].slice(0,10))));
+});
+
+test("breaks respect all visible samples and preserve step coordinates in both directions",()=>{
+  const cluster = start=>({points:Array.from({length:10},(_,j)=>[start+j,1])});
+  const lines = [cluster(1717),cluster(3665)];
+  const gaps = axes=>ui.axisGaps(lines,axes,1717,3674);
+  assert.equal(JSON.stringify(gaps({})),"[[1726,3665]]");
+  assert.equal(gaps({breakMode:"off"}).length,0);
+  const manual = {breakMode:"manual",gapStart:1800,gapEnd:3500};
+  assert.equal(gaps(manual).length,1);
+  const scale = ui.horizontalScale(1717,3674,40,290,gaps({}));
+  for (const {points} of lines) for (const [x] of points) {
+    assert.ok(Math.abs(scale.fromX(scale.px(x))-x)<1e-8);
+  }
+  assert.ok(scale.crosses(1726,3665));
+  assert.equal(scale.ticks(3,true).join(","),"1717,1726,3665,3674");
+  lines.push({points:[[2500,1]]});
+  assert.equal(gaps(manual).length,0);
+  assert.ok(gaps({}).every(([a,b])=>2500<=a || 2500>=b));
+  assert.equal(ui.axisGaps(lines.map(l=>({...l,relative:true})),{},0,9).length,0);
+});
+
+test("an exported discontinuous trace has a break label and no connecting stroke",()=>{
+  const domain={xMin:0,xMax:109,yMin:0,yMax:2};
+  const data=[0,9,100,109].map(x=>({x,value:1,avg:1}));
+  const series=[{id:"a",name:"a",color:"#111111",data}];
+  const fig=ui.chartFigure("loss",{domain,series,gaps:[[9,100]]},"Step");
+  assert.equal(fig.traces.length,2);
+  assert.ok(fig.text.some(t=>t.value==="//"));
 });

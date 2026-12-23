@@ -6,6 +6,8 @@ package is pure Python. Never walk the working directory or include user files.
 import base64
 from functools import lru_cache
 from hashlib import sha256
+from html import escape
+import re
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
@@ -19,6 +21,22 @@ MODULES = ("__init__", "__main__", "accounts", "client", "console", "delivery", 
            "service", "access", "system/autostart", "system/provenance", "media",
            "system/__init__", "system/platform", "system/cpu", "system/memory",
            "system/gpu/__init__", "system/gpu/fallback", "system/gpu/nvidia")
+
+
+def version_label(version):
+    label = version
+    preview = re.fullmatch(r"(\d+\.\d+)(?:\.0)?b(\d+)", version)
+    if preview:
+        release, number = preview.groups()
+        label = f"{release} Preview" + (f" {number}" if number != "1" else "")
+    return label
+
+
+def dashboard_html(version=__version__):
+    """Render the same package version in the live dashboard and static demo."""
+    label = version_label(version)
+    page = Path(__file__).with_name("web").joinpath("index.html").read_text(encoding="utf-8")
+    return page.replace("{{version}}", escape(version)).replace("{{version_label}}", escape(label))
 
 
 def _license(root):
@@ -50,7 +68,7 @@ def wheel():
 
         for name in MODULES:
             add(f"runatlas/{name}.py", (root / f"{name}.py").read_bytes())
-        for asset in sorted({a for a, _ in STATIC.values()}):
+        for asset in sorted({a for a, _ in STATIC.values()} | {"report.html"}):
             add(f"runatlas/web/{asset}", (root / "web" / asset).read_bytes())
         # An installed dashboard can itself serve another copy of this wheel.
         license_text = _license(root)
@@ -68,3 +86,17 @@ def wheel():
         add(info + "entry_points.txt", b"[console_scripts]\nrunatlas = runatlas.__main__:main\n")
         archive.writestr(ZipInfo(info + "RECORD"), "".join(records) + info + "RECORD,,\n")
     return buf.getvalue()
+
+
+@lru_cache(maxsize=1)
+def report_template():
+    """Standalone document shared by the dashboard and the in-browser demo."""
+    web = Path(__file__).with_name("web")
+    styles = "\n".join((web / name).read_text(encoding="utf-8")
+                       for name in ("style.css", "research.css"))
+    logo = base64.b64encode((web / "mark.svg").read_bytes().replace(b"#20252e", b"#ffffff")).decode()
+    return ((web / "report.html").read_text(encoding="utf-8")
+            .replace("{{styles}}", styles).replace("{{logo}}", logo)
+            .replace("{{version}}", escape(__version__))
+            .replace("{{version_label}}", escape(version_label(__version__)))
+            .replace("{{chart}}", (web / "chart.js").read_text(encoding="utf-8")))

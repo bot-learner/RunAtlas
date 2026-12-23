@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://bot-learner.github.io/RunAtlas/?from=github" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.svg" width="320" alt="Try the interactive demo online"></a><br>
-  <sub>3 projects &nbsp;·&nbsp; 15 simulated runs &nbsp;·&nbsp; <a href="demo/README.md">Run locally</a><br>Ctrl+click or ⌘+click opens a new tab directly. You can also move the demo to a new tab after it opens.</sub>
+  <sub>4 projects &nbsp;·&nbsp; 18 simulated runs &nbsp;·&nbsp; <a href="demo/README.md">Run locally</a><br>Ctrl+click or ⌘+click opens a new tab directly. You can also move the demo to a new tab after it opens.</sub>
 </p>
 
 <p align="center">
@@ -28,14 +28,14 @@
 
 ## Quick start
 
-**0.9 Preview 1** adds multi-seed statistics, custom X axes, media timelines and run history. Install the preview on both the dashboard server and the training machine. For the stable version, use `python -m pip install runatlas`.
+**0.9 Preview 2** adds interactive offline HTML reports, adaptive smoothing, per-panel X axes with automatic breaks, and auto-saving panel settings. Install the preview on both the dashboard server and the training machine. For the stable version, use `python -m pip install runatlas`.
 
 **Python 3.10+ · Zero third-party runtime dependencies · [MIT license](LICENSE)**
 
 Both the Python SDK and the dashboard server use only the standard library. Install [RunAtlas from PyPI](https://pypi.org/project/runatlas/) without changing your training dependencies. No Docker or cloud account required.
 
 ```bash
-python -m pip install runatlas==0.9.0b1
+python -m pip install runatlas==0.9.0b2
 runatlas serve --background
 ```
 
@@ -78,7 +78,7 @@ Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the 
 The skill is included in the source repository and deployment ZIP. If you installed RunAtlas with pip, get the skill files first.
 
 ```bash
-git clone --branch v0.9.0b1 https://github.com/bot-learner/RunAtlas.git
+git clone --branch v0.9.0b2 https://github.com/bot-learner/RunAtlas.git
 cd RunAtlas
 ```
 

@@ -3,6 +3,12 @@
 const $ = id => document.getElementById(id);
 const statusRing = "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 ";
 const paths = {
+  atlas:"M1 20 11 3h4L5 20zM8 20l8-14 7 14h-5l-2-5-3 5z",
+  branch:"M6 3v12m3 3a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM18 9c0 6-10 2-11 6",
+  external:"M6 18 18 6M7 6h11v11",
+  book:"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  issue:statusRing + "M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+  feedback:"M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 9h8m-8 4h5",
   sliders:"M3 6h4m4 0h10M3 18h10m4 0h4M3 12h12m4 0h2M7 4h4v4H7zM15 10h4v4h-4zM13 16h4v4h-4z",
   stats:"M3 3v18h18M7 16V9m5 7V4m5 12v-5",
   media:"M3 4h18v16H3zM10 8l6 4-6 4z",
@@ -285,8 +291,6 @@ function changeProject(project, runs) {
   state.groupedMetrics = new Map();
   state.summary = null;
   state.launchHistory = null;
-  state.xChoice = getPref("xAxis","step");
-  state.axisMetric = null;
   gpuHistory = null;
   state.colors.clear();
   state.pins = new Set(getPref("pins", []));
@@ -531,40 +535,40 @@ function priority(key) {
   if (top.includes(key)) return top.indexOf(key);
   return 10 + category(key);
 }
-function seriesFor(key, panel, previous) {
+function seriesFor(key, panel, previous, range) {
   const series = [];
   const combined = state.tab !== "gpu" && state.multiPanels?.get(key);
   const runs = combined ? combined.lines : panelRuns();
+  const axis = state.tab === "gpu" ? "step" : panel?.axes?.axis ?? "step";
+  const customX = axis === "epoch" || axis.startsWith("metric:");
   const samplesFor = run => {
-    if (state.axisMetric && state.tab !== "gpu") {
+    if (customX) {
       const id = combined ? run.runId : run.id;
       if (!combined && state.groupedMetrics?.get(id)?.has(key)) return;
-      return projectX(panelPoints(id,combined ? run.metric : key),coordinatesFor(id,state.axisMetric));
+      return projectX(panelPoints(id,combined ? run.metric : key),coordinatesFor(id,axis));
     }
     if (combined) return panelPoints(run.runId,run.metric);
     if (state.tab !== "gpu" && state.groupedMetrics?.get(run.id)?.has(key)) return;
     return panelPoints(run.id,key);
   };
-  const relative = state.tab !== "gpu" && $("axis").value === "relative";
-  const sparse = runs.some(r => {
-    const n = samplesFor(r)?.length;
-    return n > 0 && n < 20;
-  });
+  const relative = axis === "relative";
   for (const run of runs) {
     const points = samplesFor(run);
     if (!Array.isArray(points) || !points.length) continue;
-    const opts = effectiveSmoothing(panel, run.id, sparse);
     const old = previous?.[series.length];
-    // GPU history appends to the same points array between polls.
-    const reuse = old?.points === points && old.samples.length === points.length &&
-      old.relative === relative && old.mode === opts.mode && old.strength === opts.strength;
-    const samples = reuse ? old.samples : traceData(points,opts.mode,opts.strength,relative);
+    const sameLine = old?.id === run.id;
+    const unchanged = sameLine && old.points === points && old.samples.length === points.length &&
+      old.relative === relative;
+    const opts = effectiveSmoothing(panel,run.id,points,relative,range,sameLine ? old.adaptive : null,unchanged);
+    const reuse = unchanged && old.mode === opts.mode && old.strength === opts.strength &&
+      old.adaptive?.jump === opts.adaptive?.jump;
+    const samples = reuse ? old.samples : traceData(points,opts.mode,opts.strength,relative,opts.adaptive?.jump);
     series.push({id:run.id, name:run.name, runId:combined ? run.runId : run.id,
       style:combined ? run.style : undefined,
       color:combined ? lineColor(run.runId) : panel?.colors.get(run.id) ?? lineColor(run.id),
       startedAt:run.metadata?.started_at, created:run.created,
-      mode:opts.mode, original:opts.original, label:smoothingLabel(opts),
-      continuousX:!!state.axisMetric && state.tab !== "gpu", points, relative, strength:opts.strength, samples, get data() { return samples.data; }});
+      mode:opts.mode, original:opts.original, automatic:opts.automatic, adaptive:opts.adaptive, label:smoothingLabel(opts),
+      continuousX:customX, points, relative, strength:opts.strength, samples, get data() { return samples.data; }});
   }
   return series;
 }
@@ -573,7 +577,8 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   const initialZoom = axisPreview ? null : state.zoom.get(key);
   let activeZoom = initialZoom;
   let panel = preview || state.panels.get(key);
-  let series = seriesFor(key, panel);
+  let series = seriesFor(key, panel, null, initialZoom);
+  const axis = panel?.axes?.axis ?? "step";
   const defer = !preview && needsPreparation(series);
   const root = el("section", "card");
   root.dataset.metric = key;
@@ -632,6 +637,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     if (hiddenLines.has(id)) hiddenLines.delete(id);
     else hiddenLines.add(id);
     chart.highlight("");
+    updateLabel();
     const index = series.findIndex(line => line.id === id);
     if (!pending) updateStat(statItems[index],series[index]);
     else statItems[index].setAttribute("aria-pressed", String(!hiddenLines.has(id)));
@@ -677,16 +683,31 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   badge.append(icon("zoom"),el("span"));
   tip.hidden = true;
   plot.append(base, cursor, badge, tip);
+  if (!series.length && (axis === "epoch" || axis.startsWith("metric:"))) {
+    plot.append(el("p","calc-missing",tr("noAxisData")));
+  }
   const signal = defer ? metricSignal() : null;
   if (signal) plot.append(signal);
-  const xLabel = el("span","axis-label", gpu ? tr("gpuElapsed") : xTitle($("axis").value));
+  const xLabel = el("span","axis-label", gpu ? tr("gpuElapsed") : xTitle(panel?.axes?.axis ?? "step"));
   const footer = el("div","row card-footer");
   const smoothing = el("span","smoothing-label");
   function updateLabel() {
-    const labels = new Set(series.map(line => line.label));
-    smoothing.textContent = labels.size > 1 ? tr("mixed") : series[0]?.label || "";
+    const visible = series.filter(line => line.adaptive?.count !== 0 && !hiddenLines.has(line.id) &&
+      (!activeZoom?.runId || line.id === activeZoom.runId));
+    const labels = new Set(visible.map(line => line.label));
+    const auto = visible.filter(line => line.automatic);
+    smoothing.textContent = labels.size > 1 ? tr("mixed") : visible[0]?.label || "";
+    if (labels.size > 1 && auto.length === visible.length) {
+      const weights = auto.map(line => line.strength);
+      const format = w => (w/100).toFixed(2);
+      smoothing.textContent = tr("auto")+" · EMA "+format(Math.min(...weights))+"–"+format(Math.max(...weights));
+    }
     smoothing.classList.toggle("custom",Boolean(panel?.base || panel?.runs.size));
-    smoothing.title = panel?.base || panel?.runs.size ? tr("custom") : tr("inherited");
+    smoothing.title = auto.length ? [tr("autoHelp"),...auto.map(line=>{
+      const {noise,count} = line.adaptive;
+      const level = noise === null ? "—" : tr(noise < .25 ? "noiseLow" : noise < .7 ? "noiseMedium" : "noiseHigh");
+      return line.name + " · " + tr("autoDetails",{count,level,weight:(line.strength/100).toFixed(2)});
+    })].join("\n") : tr("custom");
   }
   updateLabel();
   const hint = el("span","zoom-hint",tr("zoom"));
@@ -705,6 +726,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     }
   }
   scope.onchange = () => zoom({...activeZoom, runId:scope.value || null});
+  if (!gpu && axis === "relative") xLabel.title = tr("relativeHelp");
   const resetHint = el("span","zoom-reset-hint",tr("zoomResetHint"));
   resetHint.prepend(icon("reset"));
   footer.append(smoothing,el("div","spacer"),hint,scope,el("div","spacer"),xLabel,resetHint);
@@ -773,7 +795,15 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   controls(initialZoom);
   function update({detail}) {
     controls(detail);
-    chart.setZoom(detail);
+    updateLabel();
+    if (!series.some(line => line.automatic)) return chart.setZoom(detail);
+    const next = seriesFor(key,panel,pending || series,detail);
+    if (pending) {
+      cancelPending();
+      return scheduleSeries(next);
+    }
+    if (needsPreparation(next)) return scheduleSeries(next);
+    publishSeries(next,true,true);
   }
   zoomEvents.addEventListener(key, update);
   let cancelPending, pending;
@@ -795,9 +825,10 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   if (defer) scheduleSeries(series);
   function updateSeries(editingAxes = false) {
     const settings = preview || state.panels.get(key);
+    if ((settings?.axes?.axis ?? "step") !== axis) return false;
     const changed = !preview && (settings !== panel || (activeZoom ?? null) !== (state.zoom.get(key) ?? null));
     const latest = pending || series;
-    const next = seriesFor(key, settings, latest);
+    const next = seriesFor(key, settings, latest, editingAxes ? null : preview ? activeZoom : state.zoom.get(key));
     if (next.length !== series.length || next.some((line,i) =>
       line.id !== series[i].id || line.name !== series[i].name)) return false;
     if (!preview) {
@@ -825,15 +856,14 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     publishSeries(next,changed);
     return true;
   }
-  function publishSeries(next,refreshLabels = false) {
+  function publishSeries(next,refreshLabels = false,animate = false) {
     next.forEach((line,i) => {
       if (refreshLabels || line.samples !== series[i].samples || line.color !== series[i].color || line.label !== series[i].label)
         updateStat(statItems[i],line);
     });
-    const labelChanged = next.some((line,i) => line.label !== series[i].label);
     series = next;
-    if (preview || refreshLabels || labelChanged) updateLabel();
-    chart.replaceSeries(plotLines(), panel?.axes, activeZoom);
+    updateLabel();
+    chart.replaceSeries(plotLines(), panel?.axes, activeZoom,animate);
   }
   let previousAxes = panel?.axes;
   return {root,updateSeries,highlight,dispose() {
@@ -1124,7 +1154,7 @@ function syncHeader() {
   $("view-title").textContent = state.tab === "table" ? tr("runs") : state.tab === "statistics" ? tr("statistics") : tr("myWorkspace");
   if (overview) $("project-overview").setAttribute("aria-current","page");
   else $("project-overview").removeAttribute("aria-current");
-  for (const item of $("rail").children) {
+  for (const item of railTabs) {
     const tab = focused ? item.dataset.runTab : item.dataset.projectTab;
     item.hidden = !tab;
     const active = tab === state.tab;
@@ -1175,7 +1205,7 @@ function renderTable() {
 // Keep the grid and its scroll anchors mounted while applying a panel edit.
 function refreshPanel(key) {
   const root = [...$("content").querySelectorAll(".card")].find(node => node.dataset.metric === key);
-  if (root && !mountedPanels.get(root)?.updateSeries()) render();
+  if (root && !mountedPanels.get(root)?.updateSeries()) render({layoutOnly:true,replaceKey:key});
 }
 
 function refreshGrid(content,layout) {
@@ -1183,7 +1213,6 @@ function refreshGrid(content,layout) {
   const cards = [...content.querySelectorAll(".card")];
   if (!cards.length || !cards.every(root => mountedPanels.get(root)?.updateSeries())) return false;
   if (state.tab === "gpu") updateGpuSummary(content.querySelector(".gpu-summary"),current());
-  else if (state.axisMetric) content.querySelector(".axis-note")?.replaceWith(axisWarning(state.axisMetric));
   syncHeader();
   return true;
 }
@@ -1225,11 +1254,7 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
       pruneMetrics();
       if (!layoutOnly) rebuildCalculations();
       const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
-      const choice = state.xChoice || "step";
-      syncAxis($("axis"),metrics,choice);
-      state.axisMetric = choice === "epoch" || choice.startsWith("metric:") ? choice : null;
-      const source = choice === "epoch" ? (metrics.includes("epoch") ? "epoch" : "train/epoch") : choice.slice(7);
-      keys = [...state.calculations.keys(), ...metricPanelKeys(metrics.filter(k=>!state.axisMetric || k!==source))];
+      keys = [...state.calculations.keys(), ...metricPanelKeys(metrics)];
     } else keys = gpuPanelKeys();
     // Data updates must not tear down the painted canvases. Rebuild only when
     // the view, available panels or lines have changed.
@@ -1270,7 +1295,6 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   if (!groups.size) {
     if (keys.length && keys.every(key => state.hiddenPanels.has(key))) return hiddenEmpty();
     if (keys.length) return empty(tr("noMetrics"),tr("tryAgain"));
-    if (state.axisMetric && rawKeys().length) return empty(tr("noMetrics"),tr("axisHelp"));
     if (selected().some(r => r.status === "running")) return metricProgress(false);
     return empty(tr("noRecordedMetrics"),tr("checkLogs"));
   }
@@ -1282,7 +1306,6 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
     update();
   };
   const panels = document.createDocumentFragment();
-  if (state.axisMetric) panels.append(axisWarning(state.axisMetric));
   for (const [group, names] of groups) {
     const folded = state.folded.has(group);
     const section = el("section","panel-group");
@@ -1365,10 +1388,15 @@ $("back").onclick = () => {
   else if (entry?.tab === "projects") location.hash = "#/projects";
   else navigate(entry?.tab || "workspace");
 };
-for (const item of $("rail").children) item.onclick = () => {
+const railTabs = $("rail").querySelectorAll("[data-run-tab],[data-project-tab]");
+for (const item of railTabs) item.onclick = () => {
   if (item.dataset.runTab) openRun(state.focus,item.dataset.runTab);
   else navigate(item.dataset.projectTab);
 };
+$("about-title").append(document.querySelector(".brand .version-badge").cloneNode(true));
+for (const item of document.querySelectorAll(".open-about")) {
+  item.onclick = () => $("about-dialog").showModal();
+}
 $("open-run").onclick = () => openRun(current()?.id);
 $("open-export").onclick = () => openExport();
 $("open-storage").onclick = () => openStorage(state.focus);
@@ -1379,13 +1407,8 @@ $("find-run").oninput = () => changeRunPage(0);
 $("sort").onchange = () => {setPref("sort",$("sort").value); changeRunPage(0);};
 $("columns").onchange = () => { setPref("cols", $("columns").value); render({layoutOnly:true}); };
 $("find-metric").oninput = () => render({layoutOnly:true});
-$("reset-order").onclick = resetLayout;
-$("axis").onchange = () => {
-  state.xChoice = $("axis").value;
-  setPref("xAxis",state.xChoice);
-  state.zoom.clear();
-  render();
-  refresh(true);
+$("reset-order").onclick = () => {
+  if (window.confirm(tr("layoutWarning") + "\n\n" + tr("confirmLayout"))) resetLayout();
 };
 if (globalThis.runatlasDemo) runatlasDemo.start();
 else startAccounts();

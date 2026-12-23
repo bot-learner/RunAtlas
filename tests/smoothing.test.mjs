@@ -11,22 +11,25 @@ for (const file of ["chart.js","panel.js"]) {
 
 test("line overrides win over panel settings, with no workspace override", () => {
   const panel = {base:ui.defaultsFor("mean"), runs:new Map([["a",ui.defaultsFor("raw")]])};
-  const effective = (key, sparse=false) => ui.effectiveSmoothing(panel, key, sparse);
+  const noisy = Array.from({length:500},(_,i)=>[i,i%2]);
+  const effective = (key, sparse=false) => ui.effectiveSmoothing(panel, key, sparse ? noisy.slice(0,10) : noisy);
   assert.equal(effective("a").mode,"raw");
   assert.equal(effective("a").original,false);
   assert.equal(effective("b").mode,"mean");
-  assert.equal(ui.effectiveSmoothing(undefined,"a",false).mode,"raw");
+  assert.equal(ui.defaultsFor().mode,"auto");
+  assert.equal(ui.effectiveSmoothing(undefined,"a",noisy).mode,"ema");
   panel.runs.delete("a");
   assert.equal(effective("a").mode,"mean");
   panel.base = null;
   assert.equal(effective("a",true).mode,"raw");
-  assert.equal(effective("b").mode,"raw");
-  assert.equal(effective("a").strength,0);
-  assert.equal(effective("a").original,false);
+  assert.equal(effective("b").mode,"ema");
+  assert.equal(effective("a").strength,85);
+  assert.equal(effective("a").original,true);
+  assert.equal(effective("a",true).original,false);
   panel.base = ui.defaultsFor("auto");
   assert.equal(effective("b").mode,"ema");
   assert.equal(effective("b",true).mode,"raw");
-  assert.equal(effective("b").strength,90);
+  assert.equal(effective("b").strength,85);
 });
 
 test("custom settings survive storage round trips and reset only the chosen panel", () => {
@@ -87,12 +90,12 @@ test("axis-only settings are persisted by metric and a draft does not change the
   const memory = new Map();
   ui.state = {panels:new Map()};
   ui.setPref = (k,v) => memory.set(k,JSON.stringify(v));
-  ui.storePanel("actor/loss",ui.panelDraft({axes:{xMin:0,xMax:100,yMax:0.00003}}));
+  ui.storePanel("actor/loss",ui.panelDraft({axes:{axis:"relative",breakMode:"manual",gapStart:20,gapEnd:70,xMin:0,xMax:100,yMax:0.00003}}));
   const panels = ui.loadPanels(JSON.parse(memory.get("panels")));
   const panel = panels.get("actor/loss");
   const draft = ui.panelDraft(panel);
   draft.axes.xMin = -10;
-  assert.deepEqual({...panel.axes},{xMin:0,xMax:100,yMax:0.00003});
+  assert.deepEqual({...panel.axes},{axis:"relative",breakMode:"manual",gapStart:20,gapEnd:70,xMin:0,xMax:100,yMax:0.00003});
   assert.equal(panels.size,1);
   assert.equal(ui.validRange(undefined,0),true);
   assert.equal(ui.validRange(-1,undefined),true);
@@ -106,11 +109,11 @@ test("axis-only settings are persisted by metric and a draft does not change the
 test("moving a line's weight reuses unchanged traces and invalidates stale points", () => {
   const app = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
   const points = {a:[[10,1],[11,2]], b:[[4,4],[6,6]]};
-  let relative = false;
+
   Object.assign(ui, {
     state:{tab:"workspace"}, tr:k=>k, lineColor:()=>"black",
     panelRuns:()=>[{id:"a"},{id:"b"}],panelPoints:id=>points[id],
-    $:()=>({value:relative?"relative":"step"})
+
   });
   runInContext(app.slice(app.indexOf("function seriesFor("),app.indexOf("function card(")),ui);
   const draft = ui.panelDraft({base:ui.defaultsFor("ema")});
@@ -130,7 +133,7 @@ test("moving a line's weight reuses unchanged traces and invalidates stale point
   assert.equal(appended[1].data.at(-1).value,12);
   assert.equal(appended[0].data,fresh[0].data);
   ui.state.tab = "workspace";
-  relative = true;
+  draft.axes.axis = "relative";
   assert.equal(ui.seriesFor("loss",draft,fresh)[0].data[0].x,0);
 });
 
@@ -192,4 +195,39 @@ test("a grid shares one smoothing timer and drops jobs for removed panels", () =
   assert.deepEqual(result,["ready"]);
   assert.equal(grid.needsPreparation(keep),false);
   assert.equal(grid.needsPreparation(removed),true);
+});
+
+test("adaptive weights follow each curve's visible step density and direction changes",()=>{
+  const points = Array.from({length:10000},(_,i)=>[i+1700,i%2]);
+  const auto = (n)=>ui.adaptiveEMA(points,true,{xMin:0,xMax:n-1});
+  for (const [n,weight] of [[10,0],[50,45],[500,85],[10000,98]]) {
+    assert.equal(auto(n).count,n);
+    assert.equal(auto(n).strength,weight);
+  }
+  assert.equal(ui.adaptiveEMA(points,false,{xMin:1700,xMax:1749}).strength,45);
+  for (const fn of [i=>i,i=>100-i/1000,i=>Math.floor(i/100),i=>Math.cos(i/500)]) {
+    assert.equal(ui.adaptiveEMA(points.map(([i])=>[i,fn(i)]),false).strength,0);
+  }
+  const manual=ui.panelDraft({base:ui.defaultsFor("ema")});
+  assert.equal(ui.effectiveSmoothing(manual,"a",points,false,{xMin:1700,xMax:1709}).strength,90);
+});
+
+test("adaptive EMA protects sharp jumps and their return without changing manual EMA",()=>{
+  const points = Array.from({length:500},(_,i)=>[i,(i%2)+(i===150 || i>=250 ? 100 : 0)]);
+  const {strength,jump}=ui.adaptiveEMA(points,false);
+  const fixed=ui.traceData(points,"ema",strength,false).data;
+  const adaptive=ui.traceData(points,"ema",strength,false,jump).data;
+  for(const i of [150,151,250]) {
+    assert.equal(adaptive[i].avg,points[i][1]);
+    assert.notEqual(fixed[i].avg,adaptive[i].avg);
+  }
+  assert.ok(adaptive[240].avg>0 && adaptive[240].avg<1);
+});
+
+test("small live appends ease weight changes without slowing deliberate zooms",()=>{
+  const points=Array.from({length:550},(_,i)=>[i,i%2]);
+  const prior=ui.adaptiveEMA(points.slice(0,500),false);
+  const next=ui.adaptiveEMA(points,false,{},prior);
+  assert.ok(next.weight>prior.weight && next.weight<ui.adaptiveEMA(points,false).weight);
+  assert.equal(ui.adaptiveEMA(points,false,{xMin:100,xMax:149},next).strength,45);
 });

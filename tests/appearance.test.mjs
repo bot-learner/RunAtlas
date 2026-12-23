@@ -66,14 +66,17 @@ test("custom hex colors stay fixed, even if the value matches a legacy preset", 
   }
 });
 
-test("browser locales map to supported options and a saved preference wins", () => {
-  assert.equal(ui.chooseLanguage(null,["zh-Hant-HK"]),"zh-TW");
-  assert.equal(ui.chooseLanguage(null,["zh-Hans-CN"]),"zh-CN");
-  assert.equal(ui.chooseLanguage("en",["ja"]),"en");
-  assert.equal(ui.chooseLanguage("unknown",["fr","en-GB"]),"en");
-  assert.equal(ui.chooseLanguage(null,["fr"]),"en");
-  assert.equal(ui.tr("workspace"),"ワークスペース");
-  assert.equal(ui.tr("shown",{n:3}),"（3 件を表示）");
+test("first visit uses English regardless of browser locale and later visits honor saved choices", () => {
+  assert.equal(ui.tr("workspace"),"Workspace");
+  for (const saved of [null,"unknown",...languages]) {
+    const page = createContext({
+      navigator:{languages:["zh-Hant-HK"]},
+      localStorage:{getItem:key => key === "runatlas:language" ? saved : null}
+    });
+    runInContext(source("i18n.js"),page);
+    assert.equal(runInContext("locale",page),languages.includes(saved) ? saved : "en");
+    if (saved === "ja") assert.equal(page.tr("shown",{n:3}),"（3 件を表示）");
+  }
 });
 
 test("all languages have complete messages and use the same placeholders", () => {

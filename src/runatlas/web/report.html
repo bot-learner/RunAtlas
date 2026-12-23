@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RunAtlas · Offline report</title>
+<style>
+{{styles}}
+body {overflow:auto;background:var(--paper);height:auto}
+main {display:block;max-width:1550px;margin:auto;padding:20px}
+.banner {background:#141517;color:white;padding:16px 24px;display:flex;align-items:center;gap:10px}
+.banner img {width:26px}
+.banner b {font-size:18px}
+.banner button {margin-left:auto;background:#34393e;color:white}
+h1 {font-size:23px;overflow-wrap:anywhere}
+.toolbar,#choices {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.toolbar input,.toolbar select,#choices label,.banner button {padding:8px 12px;border:1px solid var(--line);border-radius:7px}
+.toolbar input {flex:1;min-width:150px}
+#choices label {cursor:pointer;background:var(--surface);overflow-wrap:anywhere}
+#choices input {margin:0 7px 0 0;width:15px;height:15px;vertical-align:middle}
+.banner #theme {color:#ffdb8b;font-size:18px}
+#plots small span {display:inline-block;margin:3px 8px;overflow-wrap:anywhere;max-width:100%}
+#guide {margin-bottom:12px}
+#choices label:has(:not(:checked)) {opacity:.55}
+#plots {display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}
+#plots article {padding:16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);min-width:0}
+#plots h3 {font-size:15px;overflow-wrap:anywhere;margin:0 0 10px}
+#plots .plot {height:260px}
+#plots small {display:block;color:var(--muted);margin-top:8px}
+</style>
+<div class="banner"><img src="data:image/svg+xml;base64,{{logo}}" alt=""><b>RunAtlas</b><span class="version-badge" title="RunAtlas {{version}}">{{version_label}}</span><span id="offline"></span><button id="theme" type="button">☾</button></div>
+<main>
+<h1 id="project"></h1><p class="caption" id="stamp"></p>
+<div id="choices"></div>
+<div class="toolbar"><input id="search" type="search"><select id="axis"><option>Step</option><option>Relative step</option></select><select id="smooth"><option>Auto</option><option>Raw</option></select></div>
+<p class="caption" id="guide"></p>
+<div id="plots"></div>
+<template id="tile"><article><h3></h3><div class="plot zoomable"><canvas></canvas><canvas class="cursor"></canvas><div class="zoom-range" hidden><span></span></div><div class="tip" hidden></div></div><small></small></article></template>
+</main>
+<script type="application/json" id="snapshot">{{snapshot}}</script>
+<script>
+{{chart}}
+const $ = id=>document.getElementById(id);
+const snapshot=JSON.parse($("snapshot").textContent);
+const lang=["en","zh-CN","zh-TW","ja"].indexOf(snapshot.language);
+const local=(...texts)=>texts[Math.max(0,lang)];
+document.documentElement.lang=lang<0?"en":snapshot.language;
+const tr=(key,args={})=>({
+  noLine:local("No data","无数据","無資料","データなし"),
+  foldGap:local("Fold gap","折叠空白","摺疊空白","空白を省略"),
+  expandGap:args.range
+})[key];
+function el(tag,cls="",text=""){
+  const node=document.createElement(tag);
+  node.className=cls;
+  node.textContent=text;
+  return node;
+}
+const reducedMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionDuration=ms=>ms;
+const palette=["#087e91","#d75c16","#6747d6","#cc3279","#288242","#2862c6"];
+function curveColor(i,theme=document.documentElement.dataset.theme){
+  return i<palette.length ? (theme==="dark"?["#5cdce0","#ffa866","#baacff","#ff91bc","#6ce6a3","#80bfff"]:palette)[i]
+    : "hsl("+i*137.5+" 70% "+(theme==="dark"?72:40)+"%)";
+}
+$("project").textContent=snapshot.project;
+$("offline").textContent=local("Offline report","离线报告","離線報告","オフラインレポート");
+$("stamp").textContent=new Date(snapshot.created*1000).toLocaleString()+" · "+snapshot.runs.length+" Runs";
+$("guide").textContent=local("Hover to inspect · Drag to zoom · Double-click to reset","悬停查看数值 · 拖动放大 · 双击复位","懸停查看數值 · 拖曳放大 · 雙擊復位","ホバーで値を表示 · ドラッグで拡大 · ダブルクリックでリセット");
+$("search").placeholder=local("Search metrics","搜索指标","搜尋指標","指標を検索");
+$("axis").options[1].text=local("Relative step","相对步数","相對步數","相対ステップ");
+$("smooth").options[1].text=local("Raw","原始值","原始值","元の値");
+const entries=snapshot.runs.map(({id,name,series},color)=>{
+  const label=el("label"),check=el("input");
+  check.type="checkbox";check.checked=true;check.onchange=render;
+  label.append(check,name+" · "+id);
+  $("choices").append(label);
+  return {id,name,color,series,check,label};
+});
+function theme(){
+  for(const r of entries) r.label.style.color=r.check.style.accentColor=curveColor(r.color);
+  for(const item of document.querySelectorAll("small [data-color]")) item.style.color=curveColor(Number(item.dataset.color));
+  $("theme").textContent=document.documentElement.dataset.theme==="dark"?"☀":"☾";
+  window.dispatchEvent(new Event("themechange"));
+}
+$("theme").onclick=()=>{
+  const root=document.documentElement;
+  root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";
+  theme();
+};
+let charts=[];
+function render(){
+  for(const chart of charts) chart.dispose();
+  charts=[];
+  const active=entries.filter(r=>r.check.checked);
+  const metrics=new Set(active.flatMap(r=>Object.keys(r.series)));
+  const relative=$("axis").selectedIndex===1;
+  const grid=$("plots");
+  grid.replaceChildren();
+  for(const key of [...metrics].sort()){
+    if(!key.toLowerCase().includes($("search").value.trim().toLowerCase())) continue;
+    const tile=$("tile").content.firstElementChild.cloneNode(true);
+    tile.querySelector("h3").textContent=key;
+    grid.append(tile);
+    const lines=active.filter(r=>Object.hasOwn(r.series,key)&&r.series[key].length);
+    function traces(range){
+      return lines.map(({id,name,color,series})=>{
+        const points=series[key];
+        const {strength,jump}=$("smooth").selectedIndex ? {strength:0} : adaptiveEMA(points,relative,range ?? {});
+        const mode=strength?"ema":"raw",samples=traceData(points,mode,strength,relative,jump);
+        return {id,name,color,relative,points,samples,mode,original:!!strength,get data(){return samples.data;}};
+      });
+    }
+    const chart=drawChart(tile.querySelector(".plot"),traces(),null,range=>chart.replaceSeries(traces(range),{},range,true));
+    charts.push(chart);
+    const legend=tile.querySelector("small");
+    legend.textContent=local("Latest raw values","最新原始值","最新原始值","最新の元の値");
+    for(const r of lines){
+      const [step,value]=r.series[key].at(-1);
+      const item=el("span","",r.name+"  "+numberText(value));
+      item.title=r.id+" · Step "+step+" · "+value;
+      item.dataset.color=r.color;
+      item.style.color=curveColor(r.color);
+      legend.append(item);
+    }
+  }
+  if(!charts.length) grid.textContent=tr("noLine");
+}
+$("axis").onchange=$("smooth").onchange=render;
+$("search").oninput=render;
+theme();render();
+</script>
+</html>

@@ -29,6 +29,11 @@ export function simulateRun(project, trial, index, start, now) {
 
 function readings(run, step) {
   const {seed, learning_rate:lr, lora_rank:rank} = run.config;
+  if (run.config.first_step) {
+    const i = step - run.config.first_step;
+    const loss = [.50,.39,.26][seed-42] * Math.exp(-i*.52) + .025 + .012*sampleNoise(i,seed);
+    return {"critic/1. Full step":loss,"critic/2. Auto break":loss,"critic/3. Relative step":loss};
+  }
   if (run.config.group) {
     const swap = run.config.group === "Random Feature Swapping";
     const t = step / 600, bias = seed === 7 ? -1 : seed === 42 ? 0 : 1;
@@ -73,12 +78,12 @@ function readings(run, step) {
 
 export function metricsFor(run, exclude = []) {
   const series = {}, omitted = [];
-  for (const key of Object.keys(readings(run,1))) {
+  for (const key of Object.keys(readings(run,run.config.first_step ?? 1))) {
     if (exclude.includes(key)) omitted.push(key);
     else series[key] = [];
   }
   const keys = Object.keys(series);
-  for (let i = 1; i <= run.last_step; i++) {
+  for (let i = run.config.first_step ?? 1; i <= run.last_step; i++) {
     const data = readings(run,i);
     for (const key of keys) {
       if (key.startsWith("val/") && i % 10) continue;
@@ -118,7 +123,7 @@ export function logRows(run) {
     rows.push({line:rows.length+1, timestamp:run.created + step, stream, message});
   }
   line(0,"[simulation] " + run.config.model + " · seed " + run.config.seed);
-  for (let i = 1; i <= run.last_step; i++) {
+  for (let i = run.config.first_step ?? 1; i <= run.last_step; i++) {
     const data = Object.entries(readings(run,i)).slice(0,3)
       .map(([key,v])=>key+"="+v.toFixed(4)).join("  ");
     line(i,"Step " + i + "  " + data);

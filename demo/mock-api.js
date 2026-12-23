@@ -59,10 +59,14 @@ function storageReport(runs) {
 export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) {
   const examples = store.statistics ? [seedStudy] : gallery;
   let now = clock();
-  const saved = JSON.parse(store.getItem("examples") || "null") || {
-    start:now, projects:examples.map(p => ({id:p.id, name:p.name, description:p.description,
-      created:now - 14400, starred:false, edits:{}}))
-  };
+  const saved = JSON.parse(store.getItem("examples") || "null") || {start:now,projects:[]};
+  // Existing demo tabs keep edits when a new example joins the catalog.
+  for (const p of examples) {
+    if (!saved.projects.some(project=>project.id===p.id)) {
+      saved.projects.push({id:p.id,name:p.name,description:p.description,
+        created:now-14400,starred:false,edits:{}});
+    }
+  }
   function persist() { store.setItem("examples", JSON.stringify(saved)); }
   persist();
 
@@ -137,6 +141,12 @@ export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) 
     if (action === "export" && method === "POST") {
       const chosen = runs.filter(r => body.runs.includes(r.id)).map(r => ({...r,...metricsFor(r)}));
       if (!chosen.length) throw new Error("Select a run to export");
+      if (body.report) {
+        const template = "__OFFLINE_TEMPLATE__";
+        const snapshot = JSON.stringify({project:key,language:body.language,created:now,
+          runs:chosen.map(({id,name,series})=>({id,name,series}))}).replaceAll("<","\\u003c");
+        return new Response(zip(chosen, template.replace("{{snapshot}}",()=>snapshot),body.format==="csv"));
+      }
       return body.format === "zip" ? new Response(zip(chosen))
         : new Response(csv(chosen), {headers:{"Content-Type":"text/csv"}});
     }

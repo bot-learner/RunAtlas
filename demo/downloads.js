@@ -28,12 +28,14 @@ function crc32(bytes) {
   return ~crc;
 }
 
-export function zip(runs) {
+export function zip(runs, report, combined = false) {
   const entries = [], directory = [];
   let offset = 0, size = 0;
-  runs.forEach((run, i) => {
-    const name = encoder.encode(String(i+1).padStart(3, "0") + "-" + run.id + ".csv");
-    const data = encoder.encode(csv([run]));
+  const files = combined ? [["metrics.csv",csv(runs)]] :
+    runs.map((run,i)=>[String(i+1).padStart(3,"0")+"-"+run.id+".csv",csv([run])]);
+  if (report) files.push(["report.html",report]);
+  files.forEach(([path,text]) => {
+    const name = encoder.encode(path), data = encoder.encode(text);
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
     local.setUint16(4, 20, true);
@@ -54,8 +56,8 @@ export function zip(runs) {
   });
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
-  end.setUint16(8, runs.length, true);
-  end.setUint16(10, runs.length, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
   end.setUint32(12, size, true);
   end.setUint32(16, offset, true);
   return new Blob([...entries, ...directory, end], {type:"application/zip"});

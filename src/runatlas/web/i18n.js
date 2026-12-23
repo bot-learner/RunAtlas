@@ -3,6 +3,14 @@
 // A row per message keeps the translations and their named placeholders together.
 const languages = ["en", "zh-CN", "zh-TW", "ja"];
 const messages = {
+  about: ["About","关于","關於","概要"],
+  aboutSummary: ["Track and compare machine learning experiments locally.","在本地记录和对比机器学习实验。","在本機記錄和比較機器學習實驗。","機械学習の実験をローカルで記録・比較できます。"],
+  aboutPackage: ["Python package and release history","Python 安装包与版本记录","Python 套件與版本紀錄","Python パッケージとリリース履歴"],
+  aboutDocs: ["Documentation","使用文档","使用文件","ドキュメント"],
+  aboutDocsHint: ["Setup, Python API and examples","安装部署、Python API 与使用示例","安裝部署、Python API 與使用範例","セットアップ、Python API、使用例"],
+  aboutIssuesHint: ["Report a bug or request a feature","报告问题或提出功能需求","回報問題或提出功能需求","不具合の報告や機能のリクエスト"],
+  aboutDiscussionsHint: ["Ask questions and share ideas","提问、交流使用经验或分享想法","提問、交流使用經驗或分享想法","質問やアイデアの共有"],
+  aboutLicense: ["MIT License","MIT 许可证","MIT 授權條款","MIT ライセンス"],
   epoch: ["Epoch", "Epoch", "Epoch", "エポック"],
   customAxis: ["Custom metric", "自定义指标", "自訂指標", "カスタム指標"],
   axisHelp: ["Last known X at each step. Repeated X values keep the last sample.", "每步沿用最近记录的横坐标，重复时取最后一个样本。", "每步沿用最近記錄的橫座標，重複時取最後一個樣本。", "各ステップで直近の X を使用し、同じ X では最後の値を表示します。"],
@@ -237,6 +245,8 @@ const messages = {
   selectMatches: ["Select all matches","全选搜索结果","全選搜尋結果","検索結果をすべて選択"],
   noMatchingRuns: ["No matching runs","没有匹配的实验","沒有符合的實驗","一致する実験がありません"],
   selectedRuns: ["{n} of {total} selected","已选 {n} / {total}","已選 {n} / {total}","{total} 件中 {n} 件選択"],
+  reportTitle: ["Include offline report (ZIP)","附加离线报告（ZIP）","附加離線報告（ZIP）","オフラインレポートを含める（ZIP）"],
+  reportHelp: ["Unzip and open report.html to compare selected runs, inspect values and zoom offline. No server required.","解压后双击 report.html，可离线对比所选实验、查看数值和缩放曲线，无需启动服务。","解壓後開啟 report.html，即可離線比較所選實驗、查看數值和縮放曲線。","展開して report.html を開くと、オフラインで実験の比較、値の確認、グラフの拡大ができます。"],
   exportFormat: ["Export format","导出格式","匯出格式","出力形式"],
   mergeCsv: ["One combined CSV","合并为一个 CSV","合併為一個 CSV","1 つの CSV に統合"],
   zipCsv: ["CSV per run (ZIP)","每个实验一个 CSV（ZIP）","每個實驗一個 CSV（ZIP）","実験別の CSV（ZIP）"],
@@ -392,7 +402,23 @@ const messages = {
   searchPanels: ["Search panels","搜索图表","搜尋圖表","グラフを検索"],
   searchMetrics: ["Search metrics","搜索指标","搜尋指標","指標を検索"],
   toggleGroups: ["Collapse or expand groups","折叠或展开分组","收合或展開群組","グループを開閉"],
+  axisBreak: ["X-axis break","横轴断轴","橫軸斷軸","X 軸の省略"],
+  breakHelp: [
+    "Click // to expand a folded gap.\nAuto folds gaps wider than 30% of the axis span and 20 times the median spacing, with at least 5 distinct X values on each side.\nManual lets you choose an empty range with data on both sides. Off shows the full axis.",
+    "点击 // 可展开折叠的空白。\n自动模式只折叠跨度超过横轴的 30%、且超过采样间隔中位数 20 倍的空白。两侧各需至少 5 个不同的横坐标。\n手动模式可指定两侧都有数据的空白区间。关闭后显示完整横轴。",
+    "點擊 // 可展開折疊的空白。\n自動模式只折疊跨度超過橫軸的 30%、且超過取樣間隔中位數 20 倍的空白。兩側各需至少 5 個不同的橫座標。\n手動模式可指定兩側都有資料的空白區間。關閉後顯示完整橫軸。",
+    "// をクリックすると省略した区間が開きます。\n自動では、横軸の幅の 30% と記録間隔の中央値の 20 倍をともに超え、両側にそれぞれ 5 つ以上の異なる X 値がある空白を省略します。\n手動では両側にデータがある空白を指定できます。オフでは横軸全体を表示します。"
+  ],
+  breakOff: ["Off","关闭","關閉","オフ"],
+  breakManual: ["Manual","手动","手動","手動"],
+  gapStart: ["Break start","断点起始值","斷點起始值","開始値"],
+  gapEnd: ["Break end","断点结束值","斷點結束值","終了値"],
+  invalidGap: ["Choose an empty interval with data on both sides.","请选择两侧都有数据的空白区间。","請選擇兩側都有資料的空白區間。","両側にデータがある空白区間を選んでください。"],
+  expandGap: ["Expand {range} (span {span})","展开 {range}（跨度 {span}）","展開 {range}（跨度 {span}）","{range} を展開（幅 {span}）"],
+  foldGap: ["Fold gap","折叠空白","摺疊空白","空白を省略"],
+  noAxisData: ["No matching X values. Edit the X axis.","没有匹配的横坐标，请编辑横轴。","沒有相符的橫座標，請編輯橫軸。","一致する X 値がありません。X 軸を編集してください。"],
   xAxis: ["X axis","横轴","橫軸","横軸"],
+  relativeHelp: ["Each curve starts at 0. Subtract its first recorded step from every step. For example, 1700, 1710 and 1730 become 0, 10 and 30.","每条曲线从 0 开始。用当前 Step 减去这条曲线首次记录的 Step，保留原始间隔。例如 1700、1710、1730 会显示为 0、10、30。","每條曲線從 0 開始。用目前的 Step 減去這條曲線首次記錄的 Step，保留原始間隔。例如 1700、1710、1730 會顯示為 0、10、30。","各曲線の最初のステップを 0 とし、元の間隔を保ちます。例えば 1700、1710、1730 は 0、10、30 と表示されます。"],
   relative: ["Relative step","相对步数","相對步數","相対ステップ"],
   columns: ["Chart columns","图表列数","圖表欄數","グラフの列数"],
   autoGrid: ["Auto grid","自动布局","自動排列","自動配置"],
@@ -413,6 +439,8 @@ const messages = {
   dragPanel: ["Drag to reorder or use the arrow keys","拖动排序，也可以使用方向键","拖曳排序，也可以使用方向鍵","ドラッグまたは矢印キーで並べ替え"],
   dragGroup: ["Drag or use ↑ ↓ to move group","拖动分组或用 ↑ ↓ 排序","拖曳群組或用 ↑ ↓ 排序","ドラッグまたは ↑ ↓ でグループを移動"],
   resizePanel: ["Drag to resize · Double-click for auto width","拖动调整宽度，双击恢复自动宽度","拖曳調整寬度，按兩下還原自動寬度","ドラッグで幅を変更、ダブルクリックで自動幅に戻す"],
+  layoutWarning: ["Warning: Restoring the default layout will remove your custom chart widths, order and groups. Run data stays unchanged.","警告：恢复默认布局会清除自定义的图表宽度、顺序和分组。实验数据不受影响。","警告：還原預設版面會清除自訂的圖表寬度、順序和分組。實驗資料不受影響。","注意：既定のレイアウトに戻すと、グラフの幅、順序、グループの設定が失われます。実験データは変わりません。"],
+  confirmLayout: ["Restore the default layout?","确定恢复默认布局吗？","確定還原預設版面嗎？","既定のレイアウトに戻しますか？"],
   resetOrder: ["Restore chart widths, order and groups","恢复默认图表宽度、顺序和分组","還原預設圖表寬度、順序與分組","グラフの幅、並び順とグループをリセット"],
   axisRange: ["Panel axis ranges","图表坐标轴范围","圖表座標軸範圍","グラフの軸範囲"],
   xMin: ["X min","X 轴最小值","X 軸最小值","X 軸の最小値"],
@@ -438,7 +466,7 @@ const messages = {
   editLine: ["Adjust smoothing for this curve","单独设置此曲线的平滑","個別設定這條曲線的平滑","この曲線の平滑化を調整"],
   mixed: ["Mixed smoothing","混合平滑","混合平滑","平滑化の混在"],
   custom: ["Custom smoothing","本图有独立平滑设置","本圖有獨立平滑設定","個別の平滑化設定"],
-  inherited: ["No smoothing by default","默认不平滑","預設不平滑","既定では平滑化なし"],
+  inherited: ["Auto smoothing by default","默认自动平滑","預設自動平滑","既定では自動平滑化"],
   applyTo: ["Apply to","应用范围","套用範圍","適用先"],
   allPanel: ["All runs in this panel","本图所有实验","本圖所有實驗","このグラフの全実験"],
   usePanel: ["Use panel","跟随图表","跟隨圖表","グラフに従う"],
@@ -452,7 +480,11 @@ const messages = {
   emaWeight: ["EMA weight","EMA 权重","EMA 權重","EMA の重み"],
   windowSize: ["Window · points","窗口大小（点数）","視窗大小（點數）","窓幅（点数）"],
   sigma: ["Sigma · steps","标准差（步数）","標準差（步數）","標準偏差（ステップ）"],
-  autoHelp: ["Show raw values if any curve has fewer than 20 points. Otherwise use EMA.","同一图中有曲线不足 20 个点时显示原值，否则使用 EMA。","同一圖中有曲線不足 20 個點時顯示原值，否則使用 EMA。","20 点未満の曲線がある場合は元の値を表示し、それ以外は EMA を使います。"],
+  autoHelp: ["Auto adjusts EMA per curve using visible points and noise. Zoom in for detail. Smooth trends and fewer than 20 points stay raw. Sharp jumps are preserved.", "自动根据每条曲线的可见点数和噪声调整 EMA。放大后重新计算，平稳趋势或不足 20 个点时显示原值，保留明显突变。","自動依每條曲線的可見點數與雜訊調整 EMA。放大後重新計算，平穩趨勢或不足 20 點時顯示原值，保留明顯突變。","曲線ごとに表示点数とノイズから EMA を調整します。拡大時は再計算し、滑らかな曲線や 20 点未満では元の値を表示します。急な変化は保持します。"],
+  autoDetails: ["{count} visible points · Noise {level} · EMA weight {weight}","可见 {count} 点 · 噪声 {level} · EMA 权重 {weight}","可見 {count} 點 · 雜訊 {level} · EMA 權重 {weight}","表示 {count} 点 · ノイズ {level} · EMA 重み {weight}"],
+  noiseLow: ["Low","低","低","低"],
+  noiseMedium: ["Medium","中","中","中"],
+  noiseHigh: ["High","高","高","高"],
   twemaHelp: ["Decay by step distance for irregularly spaced samples.","按横轴步数间隔衰减，适用于记录间隔不均匀的曲线。","按橫軸步數間隔衰減，適用於記錄間隔不均勻的曲線。","ステップ間隔に応じて減衰します。記録間隔が不均一な場合に適しています。"],
   emaHelp: ["Higher weights give more influence to earlier values and produce smoother curves.","数值越大，之前的平滑值占比越高，曲线越平稳。","數值越大，先前的平滑值占比越高，曲線越平穩。","値が大きいほど以前の値を重視し、曲線が滑らかになります。"],
   meanHelp: ["Average the current point and preceding points in the window.","取当前点和之前的点计算窗口均值。","取目前點與先前的點計算視窗平均值。","現在の点と直前の点を窓幅に沿って平均します。"],
@@ -460,9 +492,9 @@ const messages = {
   rawHelp: ["Show original data without smoothing.","显示原始值，关闭平滑。","顯示原始值，關閉平滑。","平滑化せずに元の値を表示します。"],
   singleHelp: ["Only this curve changes. Select “Use panel” to inherit the panel settings.","只调整选中实验的这条线。选择「跟随图表」可恢复本图设置。","只調整選取實驗的這條線。選擇「跟隨圖表」可還原本圖設定。","この線だけを調整します。「グラフに従う」でグラフの設定に戻せます。"],
   customCount: ["Curves with individual settings: {n}.","有 {n} 条曲线使用独立设置。","有 {n} 條曲線使用獨立設定。","{n} 本の曲線に個別設定があります。"],
-  panelOnly: ["Changes apply only to this panel.","修改仅影响本图。","修改僅影響本圖。","変更はこのグラフだけに適用されます。"],
+  panelOnly: ["Changes are saved automatically for this panel.","修改会自动保存，仅影响本图。","變更會自動儲存，僅影響本圖。","変更はこのグラフに自動保存されます。"],
   showOriginal: ["Show original","显示原始曲线","顯示原始曲線","元の曲線を表示"],
-  resetPanel: ["Reset panel","重置图表","重設圖表","リセット"],
+  resetPanel: ["Reset all panel settings","恢复本图全部默认设置","還原本圖所有預設值","このグラフの設定をすべてリセット"],
   resetHelp: ["Reset colors, smoothing and axes for this chart.","重置本图的颜色、平滑和坐标轴设置。","重設本圖的顏色、平滑和座標軸設定。","このグラフの色、平滑化、軸をリセットします。"],
   cancel: ["Cancel","取消","取消","キャンセル"],
   apply: ["Apply","应用","套用","適用"],
@@ -545,17 +577,11 @@ const messages = {
   auth: ["Waiting for authentication","等待身份验证","等待身份驗證","認証待ち"],
 };
 
-function chooseLanguage(saved, preferred) {
-  if (languages.includes(saved)) return saved;
-  for (const language of preferred) {
-    if (/^zh(-|$)/i.test(language)) return /-(Hant|TW|HK|MO)\b/i.test(language) ? "zh-TW" : "zh-CN";
-    if (/^ja(-|$)/i.test(language)) return "ja";
-    if (/^en(-|$)/i.test(language)) return "en";
-  }
-  return "en";
+function chooseLanguage(saved) {
+  return languages.includes(saved) ? saved : "en";
 }
 
-let locale = chooseLanguage(localStorage.getItem("runatlas:language"), navigator.languages);
+let locale = chooseLanguage(localStorage.getItem("runatlas:language"));
 function tr(key, values = {}) {
   const row = messages[key];
   const text = row[languages.indexOf(locale)] ?? row[0];

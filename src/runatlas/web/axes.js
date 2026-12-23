@@ -36,6 +36,9 @@ function syncAxis(select, keys, value, placeholder = "") {
     custom.label = tr("customAxis");
     for (const name of names) custom.append(new Option(name,"metric:" + name));
     select.replaceChildren(...["step","relative","epoch"].map(k => new Option(tr(k),k)), custom);
+    const relative = select.querySelector('option[value="relative"]');
+    relative.setAttribute("aria-description",tr("relativeHelp"));
+    if (!globalThis.CSS?.supports("appearance:base-select")) relative.title = tr("relativeHelp");
     if (placeholder) select.prepend(new Option(placeholder,""));
     select.dataset.axisList = signature;
   }

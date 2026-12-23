@@ -1,6 +1,6 @@
 <p align="center">
   <img src="../skills/runatlas/assets/runatlas.svg" width="260" alt="RunAtlas"><br>
-  <strong><a href="https://bot-learner.github.io/RunAtlas/" target="_blank" rel="noopener noreferrer">Open the live demo ↗</a></strong> · 3 projects · 15 simulated runs · <a href="README.zh-CN.md">中文</a>
+  <strong><a href="https://bot-learner.github.io/RunAtlas/" target="_blank" rel="noopener noreferrer">Open the live demo ↗</a></strong> · 4 projects · 18 simulated runs · <a href="README.zh-CN.md">中文</a>
 </p>
 
 ## Preview locally
@@ -28,7 +28,7 @@ python demo/build.py --serve --port 5094
 
 Four runs advance by one step per second for up to 30 minutes. The dashboard refreshes every five seconds by default.
 
-Click **Interactive demo** in the header for shortcuts. **Reset demo** restarts the simulations and clears demo edits in this tab. Edits survive reloads when session storage is available. Closing the tab ends the session. Downloads stay on your computer.
+Click **Interactive demo** in the header for shortcuts. **Reset demo** restarts the simulations and clears demo edits in this tab. Edits survive reloads when session storage is available. Closing the tab ends the session. The interface starts in English and remembers your language across visits when browser storage is available. Downloads stay on your computer.
 
 All metrics, files, logs and machine details are simulated in the browser. Sign-in, SDK ingestion and uploads are disabled. The demo never reads a RunAtlas database. For real experiments, follow the [SDK quick start](../README.md#quick-start).
 

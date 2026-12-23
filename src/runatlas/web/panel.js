@@ -3,7 +3,7 @@
 // EMA weights are stored as whole percentages to match the workspace slider.
 const smoothingModes = {
   raw: {},
-  auto: {min:0, max:99, initial:90, unit:"emaWeight"},
+  auto: {},
   twema: {min:0, max:100, initial:90, unit:"weight"},
   ema: {min:0, max:99, initial:90, unit:"weight"},
   mean: {min:1, max:200, initial:20, unit:"windowSize"},
@@ -18,23 +18,30 @@ function modeOption(mode) {
 }
 
 function weighted(mode) {
-  return ["auto","ema","twema"].includes(mode);
+  return ["ema","twema"].includes(mode);
 }
 
-function smoothingLabel({mode, strength}) {
+function smoothingLabel({mode, strength, automatic}) {
+  if (mode === "auto") return tr("auto");
+  if (automatic) return tr("auto") + " · " + smoothingLabel({mode,strength});
   if (mode === "raw") return tr("raw");
-  const name = {auto:tr("auto"), twema:"TWEMA", ema:"EMA", mean:tr("shortMean"), gaussian:tr("gaussian") + " σ"}[mode];
+  const name = {twema:"TWEMA", ema:"EMA", mean:tr("shortMean"), gaussian:tr("gaussian") + " σ"}[mode];
   return name + " " + (weighted(mode) ? (strength / 100).toFixed(2) : strength);
 }
 
-function defaultsFor(mode = "raw") {
+function defaultsFor(mode = "auto") {
   return {mode, strength:smoothingModes[mode].initial ?? 0, original:true};
 }
 
-function effectiveSmoothing(panel, runId, sparse) {
-  const inherited = panel?.runs.get(runId) ?? panel?.base ?? defaultsFor();
-  const mode = inherited.mode === "auto" ? (sparse ? "raw" : "ema") : inherited.mode;
-  return {...inherited, mode, original:mode !== "raw" && inherited.original};
+function effectiveSmoothing(panel, runId, points, relative = false, range, previous, unchanged = false) {
+  const pref = panel?.runs.get(runId) ?? panel?.base ?? defaultsFor();
+  if (pref.mode !== "auto") return {...pref,original:pref.mode !== "raw" && pref.original};
+  const bounds = range ?? panel?.axes ?? {};
+  const cached = unchanged && previous && previous.low === (bounds.xMin ?? -Infinity) &&
+    previous.high === (bounds.xMax ?? Infinity);
+  const adaptive = cached ? previous : adaptiveEMA(points,relative,bounds,previous);
+  return {mode:adaptive.strength ? "ema" : "raw", automatic:true, adaptive,
+    strength:adaptive.strength,original:adaptive.strength > 0};
 }
 
 function panelDraft(panel) {
@@ -65,10 +72,31 @@ function editPanel(key, initialRun = "") {
   const dialog = $("panel-editor"), scope = $("panel-scope"), mode = $("panel-mode");
   const slider = $("panel-slider"), number = $("panel-number"), original = $("panel-original");
   const currentPanel = state.panels.get(key);
-  // Settings objects are replaced, never mutated, so cancel/escape cannot change the live view.
+  const panels = state.panels;
   const draft = panelDraft(currentPanel);
   const combined = state.tab !== "gpu" && state.multiPanels?.has(key);
-  const runs = seriesFor(key,draft);
+  const runs = seriesFor(key,{...draft,axes:{}});
+  const axis = $("panel-axis"), modeBreak = $("panel-break");
+  // Keep the reading delay independent of animation settings. CSS holds the
+  // help open while the picker owns the pointer, even outside the label.
+  const breakField = $("break-field");
+  let helpTimer;
+  function clearBreakHelp() {
+    clearTimeout(helpTimer);
+    breakField.classList.remove("help-ready");
+  }
+  breakField.onpointerenter = event => {
+    if (event.pointerType === "touch") return;
+    clearBreakHelp();
+    helpTimer = setTimeout(() => breakField.classList.add("help-ready"), 1500);
+  };
+  breakField.onpointerleave = clearBreakHelp;
+  const start = $("gap-start"), end = $("gap-end");
+  $("panel-axis-field").hidden = state.tab === "gpu";
+  syncAxis(axis,rawKeys({includeOmitted:true}),draft.axes.axis ?? "step");
+  modeBreak.value = draft.axes.breakMode ?? "auto";
+  start.value = draft.axes.gapStart ?? "";
+  end.value = draft.axes.gapEnd ?? "";
   scope.replaceChildren(new Option(tr(state.tab === "gpu" ? "allGpus" : "allPanel"),""));
   for (const r of runs) {
     const label = runs.some(other => other !== r && other.name === r.name) ? r.name + " · " + r.id : r.name;
@@ -80,7 +108,18 @@ function editPanel(key, initialRun = "") {
 
   let panel, frame, axisPreview = false;
   const fields = [...dialog.querySelectorAll("[data-bound]")];
-  const apply = dialog.querySelector('[type="submit"]');
+  // Persist valid changes synchronously. Share the preview's prepared traces
+  // with the workspace and flush any outstanding redraw when closing early.
+  let dirty = false, invalidAxes = false;
+  function commit() {
+    storePanel(key, panelDraft(draft));
+    dirty = true;
+  }
+  function redrawPanel() {
+    if (!dirty || state.panels !== panels) return;
+    dirty = false;
+    refreshPanel(key);
+  }
   function syncAxes() {
     const axes = {};
     for (const input of fields) {
@@ -91,11 +130,35 @@ function editPanel(key, initialRun = "") {
       input.setAttribute("aria-invalid", !(input.dataset.bound.startsWith("x") ? xOK : yOK));
     }
     $("axes-auto").disabled = !Object.keys(axes).length;
+    if (axis.value !== "step") axes.axis = axis.value;
+    if (modeBreak.value !== "auto") axes.breakMode = modeBreak.value;
+    const manual = modeBreak.value === "manual";
+    $("manual-gap").hidden = !manual;
+    start.disabled = end.disabled = !manual;
+    let gapOK = true;
+    if (manual) {
+      axes.gapStart = start.valueAsNumber;
+      axes.gapEnd = end.valueAsNumber;
+      gapOK = axisGaps(seriesFor(key,{...draft,axes}),axes,axes.xMin ?? -Infinity,axes.xMax ?? Infinity).length > 0;
+    }
+    $("gap-error").hidden = gapOK;
+    const custom = axis.value === "epoch" || axis.value.startsWith("metric:");
+    const note = $("axis-note");
+    note.replaceChildren();
+    if (custom) note.append(axisWarning(axis.value));
+    if (axis.value === "relative") note.append(el("p","axis-note",tr("relativeHelp")));
     $("axis-error").hidden = xOK && yOK;
-    apply.disabled = !xOK || !yOK;
-    if (apply.disabled) return;
+    invalidAxes = !xOK || !yOK || !gapOK;
+    if (invalidAxes) {
+      $("panel-reset").disabled = false;
+      return;
+    }
     draft.axes = axes;
-    $("panel-reset").disabled = !customized(draft);
+    if (axisPreview) {
+      state.zoom.delete(key);
+      commit();
+    }
+    $("panel-reset").disabled = !invalidAxes && !customized(draft);
     preview();
   }
   for (const input of fields) {
@@ -108,6 +171,18 @@ function editPanel(key, initialRun = "") {
     syncAxes();
   }
   $("axes-auto").onclick = resetAxes;
+  axis.onchange = () => {
+    for (const input of fields) if (input.dataset.bound.startsWith("x")) input.value = "";
+    start.value = end.value = "";
+    if (modeBreak.value === "manual") modeBreak.value = "auto";
+    axisPreview = true;
+    syncAxes();
+    const excluded = excludedMetrics();
+    if (!invalidAxes && selected().some(r => needsMetrics(r,excluded))) refresh(true).then(() => {
+      if (dialog.open && state.panels === panels) preview();
+    });
+  };
+  modeBreak.onchange = start.oninput = end.oninput = () => { axisPreview = true; syncAxes(); };
   const inherited = () => (scope.value && draft.base) || defaultsFor();
   const custom = () => scope.value ? draft.runs.get(scope.value) : draft.base;
   const active = () => custom() ?? inherited();
@@ -118,10 +193,11 @@ function editPanel(key, initialRun = "") {
       tr(state.tab === "gpu" ? "gpuColor" : "useRunColor"), color => {
         if (color) draft.colors.set(id,color);
         else draft.colors.delete(id);
+        commit();
         sync();
       }, true);
   };
-  let revision = 0, ready = 0, saveRevision = -1;
+  let revision = 0;
   function preview() {
     revision++;
     if (frame) return;
@@ -131,13 +207,12 @@ function editPanel(key, initialRun = "") {
       const current = revision;
       // Let pointer events through during expensive previews. A newer input
       // cancels the stale computation, leaving the last complete frame visible.
-      const chunks = prepareTraces(seriesFor(key,draft));
+      const chunks = prepareTraces(seriesFor(key,draft,null,axisPreview ? null : state.zoom.get(key)));
       while (!advanceTraces(chunks)) {
         await new Promise(resolve => setTimeout(resolve,0));
         if (current !== revision || !dialog.open) return;
       }
-      ready = current;
-      if (saveRevision === current && !apply.disabled) return save();
+      redrawPanel();
       // Keep both canvas layers mounted while the slider is moving.
       if (panel?.updateSeries(axisPreview)) return;
       panel?.dispose();
@@ -158,7 +233,7 @@ function editPanel(key, initialRun = "") {
     if (mode.options[0].value === "inherit") mode.remove(0);
     if (single) mode.add(new Option(tr("usePanel") + " · " + smoothingLabel(inherited()),"inherit"),0);
     mode.value = custom()?.mode ?? (single ? "inherit" : pref.mode);
-    const raw = pref.mode === "raw";
+    const raw = pref.mode === "raw" || pref.mode === "auto";
     $("panel-strength").hidden = $("panel-original-label").hidden = raw;
     number.disabled = raw;
     if (!raw) {
@@ -176,13 +251,14 @@ function editPanel(key, initialRun = "") {
     $("panel-inheritance").textContent = single
       ? tr("singleHelp")
       : (draft.runs.size ? tr("customCount", {n:draft.runs.size}) : tr("panelOnly"));
-    $("panel-reset").disabled = !customized(draft);
+    $("panel-reset").disabled = !invalidAxes && !customized(draft);
     preview();
   }
   function update(pref, input) {
     if (!scope.value) draft.base = pref;
     else if (pref) draft.runs.set(scope.value,pref);
     else draft.runs.delete(scope.value);
+    commit();
     if (input) {
       mode.value = pref.mode;
       if (input === number) slider.value = number.value;
@@ -204,26 +280,17 @@ function editPanel(key, initialRun = "") {
     draft.base = null;
     draft.runs.clear();
     draft.colors.clear();
+    axis.value = "step";
+    modeBreak.value = "auto";
+    start.value = end.value = "";
     resetAxes();
     scope.value = "";
     sync();
   };
-  $("panel-cancel").onclick = () => dialog.close();
-  $("panel-form").onsubmit = e => {
-    e.preventDefault();
-    if (apply.disabled) return;
-    // A quick submit can arrive during a long calculation. Reuse it instead
-    // of starting a synchronous copy on the workspace thread.
-    if (ready === revision) save();
-    else saveRevision = revision;
-  };
-  function save() {
-    if (axisPreview) state.zoom.delete(key);
-    storePanel(key, draft);
-    dialog.close();
-    refreshPanel(key);
-  }
+  $("panel-form").onsubmit = event => event.preventDefault();
   dialog.onclose = () => {
+    redrawPanel();
+    clearBreakHelp();
     revision++;
     cancelAnimationFrame(frame);
     panel?.dispose();

@@ -1,12 +1,33 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 import {createDemoAPI} from "./mock-api.js";
 
 const catalog = "/api/projects";
 const project = catalog + "/image-classification";
 const runs = project + "/runs";
 const cosine = runs + "/cosine";
+
+test("demo language persists across tabs and examples without sharing experiments", () => {
+  const source=readFileSync(new URL("./storage.js",import.meta.url),"utf8");
+  const values=new Map();
+  const localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  const open=search=>runInNewContext(source+"\ndemoStorage",{
+    URLSearchParams,location:{search},window:{localStorage}
+  });
+  const first=open("");
+  first.setItem("runatlas:language","zh-CN");
+  first.setItem("edits","private");
+  first.reset();
+  const next=open("?example=statistics");
+  assert.equal(next.getItem("runatlas:language"),"zh-CN");
+  assert.equal(next.getItem("edits"),null);
+  assert.equal(values.size,1);
+  next.setItem("runatlas:language","en");
+  assert.equal(open("").getItem("runatlas:language"),"en");
+});
 
 function visitor(statistics = false) {
   let now = 1750000000;
@@ -22,10 +43,10 @@ function visitor(statistics = false) {
   };
 }
 
-test("three sample projects, four moving series, consistent clocks across views", async () => {
+test("four sample projects, four moving series, consistent clocks across views", async () => {
   const {json,advance} = visitor();
   const projects = await json(catalog);
-  assert.deepEqual(projects.map(p => [p.count,p.running]),[[6,2],[4,1],[5,1]]);
+  assert.deepEqual(projects.map(p => [p.count,p.running]),[[6,2],[4,1],[5,1],[3,0]]);
   const initial = await json(cosine);
   const finished = await json(runs + "/baseline");
   advance(5);
@@ -57,7 +78,7 @@ test("project, notes, pin and trash changes stay with one visitor",async () => {
   assert.equal((await json(project + "/trash")).runs[0].notes,"Test");
   const other = visitor();
   assert.equal((await other.json(runs)).length,6);
-  assert.equal((await other.json(catalog)).length,3);
+  assert.equal((await other.json(catalog)).length,4);
   const next = reload();
   assert.equal((await (await next(catalog)).json())[0].starred,true);
   assert.equal((await (await next(catalog + "/demo/runs")).json()).length,0);
@@ -122,5 +143,17 @@ test("statistics demo has two methods, three matching seeds and aligned evaluati
       assert.deepEqual(series.epoch.at(-1),[600,20]);
       assert.deepEqual(series.frames.at(-1),[600,19200]);
     }
+  }
+});
+
+test("axis demo compares identical observations at two separated step ranges",async()=>{
+  const {json}=visitor();
+  const path=catalog+"/axis-break/runs";
+  for (const id of ["early-a","early-b","late"]) {
+    const {series}=await json(path+"/"+id);
+    const [a,b,c]=Object.values(series);
+    assert.deepEqual(a,b);
+    assert.deepEqual(b,c);
+    assert.deepEqual(a.map(([x])=>x),Array.from({length:10},(_,i)=>(id==="late"?3665:1717)+i));
   }
 });

@@ -79,7 +79,7 @@ function guide() {
     links.append(link);
   }
   $("guide-body").replaceChildren(el("p","",tr("demoInfo")), links, el("p","",tr("demoTips")),
-    el("h3","",tr("demoInstall")), codeBlock("python -m pip install runatlas==0.9.0b1\nrunatlas serve --background\nrunatlas demo"));
+    el("h3","",tr("demoInstall")), codeBlock("python -m pip install runatlas==" + document.querySelector(".brand").dataset.version + "\nrunatlas serve --background\nrunatlas demo"));
   $("guide-next").textContent = tr("close");
   $("guide-next").onclick = () => dialog.close();
   dialog.showModal();
@@ -114,6 +114,12 @@ function offerNewTab() {
 }
 
 function start() {
+  if (!demoStorage.statistics && !demoStorage.getItem("runatlas:axis-break:panels")) {
+    demoStorage.setItem("runatlas:axis-break:panels",JSON.stringify([
+      ["critic/1. Full step",{axes:{breakMode:"off"}}],
+      ["critic/3. Relative step",{axes:{axis:"relative"}}]
+    ]));
+  }
   const badge = button(tr("demoTitle"), "demo-badge", guide);
   badge.dataset.tip = badge.dataset.aria = "demoInfo";
   badge.setAttribute("aria-haspopup","dialog");

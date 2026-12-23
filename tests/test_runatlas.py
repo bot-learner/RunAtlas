@@ -525,6 +525,26 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(read_csv(archive.read("001-A.csv")), rows[:3])
             self.assertEqual(read_csv(archive.read("002-a.csv")), rows[:1] + rows[3:])
 
+    def test_offline_report_contains_only_selected_metrics(self):
+        name = "曲线</script><script>throw 42</script>"
+        with self.create(run_id="keep", name=name) as run:
+            run.log({"loss": .25}, step=4)
+        with self.create(run_id="skip", name="excluded-secret") as run:
+            run.log({"private": 42}, step=5)
+        for fmt, path in (("csv", "metrics.csv"), ("zip", "001-keep.csv")):
+            req = Request(self.address + "/api/projects/robot/export",
+                          data=json.dumps(dict(runs=["keep"], format=fmt, report=True, language="zh-CN")).encode(),
+                          headers={"Authorization":"Bearer test-token", "Content-Type":"application/json"})
+            with build_opener(ProxyHandler({})).open(req) as response:
+                self.assertEqual(response.headers.get_content_type(), "application/zip")
+                with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
+                    self.assertEqual(archive.namelist(), [path, "report.html"])
+                    html = archive.read("report.html").decode()
+                    self.assertNotIn("excluded-secret", html)
+                    self.assertNotIn("<script>throw 42", html)
+                    payload = json.loads(html.split('id="snapshot">')[1].split("</script>")[0])
+                    self.assertEqual(payload["runs"], [{"id":"keep","name":name,"series":{"loss":[[4,.25]]}}])
+
     def test_export_validates_all_ids_before_download(self):
         with self.create(run_id="one"), self.create("special", run_id="another"):
             pass

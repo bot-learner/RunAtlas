@@ -7,7 +7,7 @@ function chartFilename(title, format) {
   return (Array.from(safe).slice(0,60).join("") || "chart") + "." + format;
 }
 
-function chartFigure(title, {domain,zoom,series}, axisLabel) {
+function chartFigure(title, {domain,zoom,series,gaps}, axisLabel) {
   const {xMin,xMax,yMin,yMax} = domain;
   const css = getComputedStyle(document.documentElement);
   const color = key => css.getPropertyValue("--" + key).trim();
@@ -57,19 +57,25 @@ function chartFigure(title, {domain,zoom,series}, axisLabel) {
   const yticks = zoomScale(yMin,yMax,5).map(v=>[v,tickText(v,yMin,yMax)]);
   const left = margin + 14 + Math.ceil(Math.max(0,...yticks.map(([,s])=>measure.measureText(s).width)));
   const right = width - margin;
-  const px = value => left + (right-left)*(value-xMin)/(xMax-xMin);
+  const axis = horizontalScale(xMin,xMax,left,right,gaps,56);
+  const {px} = axis;
   const py = value => bottom - (bottom-top)*(value-yMin)/(yMax-yMin);
   for (const [value,s] of yticks) {
     guides.push({x:left,y:py(value),length:right-left,ink:color("grid"),weight:1});
     label(s,left-12,py(value),14,color("axis"),"end");
   }
   const spacing = Math.max(82, ...[xMin,xMax].map(n=>measure.measureText(tickText(n,xMin,xMax)).width+28));
-  for (const v of zoomScale(xMin,xMax,Math.max(2,Math.floor((right-left)/spacing)),!series.some(line=>line.continuousX))) {
+  for (const marker of axis.markers) label("//",marker.x,bottom+22,17,color("teal"),"middle",true);
+  let last = -Infinity;
+  for (const v of axis.ticks(Math.max(2,Math.floor((right-left)/spacing)),!series.some(line=>line.continuousX))) {
     const s = tickText(v,xMin,xMax);
     const pad = measure.measureText(s).width/2 + 6;
-    label(s,Math.min(width-pad,Math.max(pad,px(v))),bottom+22,14,color("axis"),"middle");
+    const x = axis.labelX(v,pad,width);
+    if (x-pad < last || axis.markers.some(m=>Math.abs(m.x-x)<pad+10)) continue;
+    label(s,x,bottom+22,14,color("axis"),"middle");
+    last = x+pad;
   }
-  label(axisLabel ?? xTitle($("axis").value),(left+right)/2,bottom+52,15,color("subtle"),"middle");
+  label(axisLabel ?? xTitle("step"),(left+right)/2,bottom+52,15,color("subtle"),"middle");
 
   const layers = traceOrder(series);
   for (const raw of [true,false]) {
@@ -77,12 +83,13 @@ function chartFigure(title, {domain,zoom,series}, axisLabel) {
       if (raw && !line.original) continue;
       const range = traceWindow(line.data,xMin,xMax);
       if (!range) continue;
-      const points = [];
+      const parts = [[]];
       for (let i=range.start;i<range.end;i++) {
         const p = line.data[i];
-        points.push([+px(p.x).toFixed(3), +py(raw ? p.value : p.avg).toFixed(3)]);
+        if (i>range.start && axis.crosses(line.data[i-1].x,p.x)) parts.push([]);
+        parts.at(-1).push([+px(p.x).toFixed(3), +py(raw ? p.value : p.avg).toFixed(3)]);
       }
-      traces.push({points, ink:curveColor(line.color), dash:metricDashes[line.style], dots:!raw && points.length<40,
+      for (const points of parts) traces.push({points, ink:curveColor(line.color), dash:metricDashes[line.style], dots:!raw && points.length<40,
         ...traceStyle(line.id,"",raw)});
     }
   }

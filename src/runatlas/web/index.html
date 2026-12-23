@@ -36,7 +36,7 @@
 <body>
   <header>
     <button class="icon mobile" id="menu" data-aria="showList" data-icon="menu"></button>
-    <a class="brand" href="#/projects" data-aria="projects"><img src="/mark.svg" alt="" width="27" height="27">RunAtlas<span class="preview-version">0.9 Preview</span></a>
+    <a class="brand" data-version="{{version}}" href="#/projects" data-aria="projects"><img src="/mark.svg" alt="" width="27" height="27">RunAtlas<span class="version-badge" title="RunAtlas {{version}}">{{version_label}}</span></a>
     <span class="crumb" data-i18n="local">Local</span><span class="slash">/</span>
     <a class="crumb" id="projects-home" href="#/projects" data-i18n="projects">Projects</a><span class="slash project-slash">/</span>
     <div class="project">
@@ -106,6 +106,7 @@
         <button data-scope="running" data-icon="running"><span data-i18n="running"></span><b></b></button>
       </div>
       <div id="project-shortcuts"></div>
+      <button class="open-about" data-icon="atlas" data-i18n="about" aria-haspopup="dialog" aria-controls="about-dialog">About</button>
     </div>
     <main class="catalog">
       <div class="row project-heading">
@@ -138,6 +139,7 @@
       <button id="open-logs" class="icon" data-run-tab="logs" data-icon="terminal" data-i18n="logs" hidden>Logs</button>
       <button id="open-files" class="icon" data-run-tab="files" data-icon="folder" data-i18n="files" hidden>Files</button>
       <button id="open-media" class="icon" data-run-tab="media" data-icon="media" data-i18n="media" hidden>Media</button>
+      <button class="icon open-about" data-icon="atlas" data-i18n="about" aria-haspopup="dialog" aria-controls="about-dialog">About</button>
     </nav>
     <div id="scrim"></div>
     <aside>
@@ -199,9 +201,10 @@
             <label class="search" id="metric-search" data-icon="search">
               <input id="find-metric" type="search" data-placeholder="searchPanels" data-aria="searchMetrics">
             </label>
-            <button id="reset-order" class="icon soft" data-icon="reset" data-tip="resetOrder" data-aria="resetOrder" hidden></button>
+            <button id="reset-order" class="icon soft" data-icon="reset" data-aria="resetOrder" aria-describedby="layout-warning" hidden>
+              <span id="layout-warning" role="tooltip" data-i18n="layoutWarning"></span>
+            </button>
             <button id="collapse-all" class="icon soft" data-icon="fold" data-tip="toggleGroups" data-aria="toggleGroups"></button>
-            <label class="setting" data-i18n="xAxis">X axis<select id="axis"><option value="step" data-i18n="step">Step</option><option value="relative" data-i18n="relative">Relative step</option><option value="epoch" data-i18n="epoch">Epoch</option></select></label>
             <select id="columns" data-aria="columns"><option value="0" data-i18n="autoGrid">Auto grid</option><option value="1" data-i18n="oneColumn">1 column</option><option value="2" data-i18n="twoColumns">2 columns</option><option value="3" data-i18n="threeColumns">3 columns</option><option value="4" data-i18n="fourColumns">4 columns</option></select>
             <button id="add-panel" class="action" data-icon="plus" data-i18n="addPanel" aria-haspopup="dialog">Add panel</button>
           </div>
@@ -385,6 +388,7 @@
       </div>
       <p id="export-help" data-i18n="exportHelp"></p>
       <fieldset id="export-fields">
+        <div class="export-layout"><div class="export-data">
         <label class="search" data-icon="search"><input type="search" id="export-search" data-placeholder="searchRuns" data-aria="searchTags" autocomplete="off"></label>
         <div class="export-choices">
           <div class="row">
@@ -397,6 +401,18 @@
         <div class="export-format" role="group" data-aria="exportFormat">
           <label><input type="radio" name="format" value="csv" checked><span data-i18n="mergeCsv"></span></label>
           <label><input type="radio" name="format" value="zip"><span data-i18n="zipCsv"></span></label>
+        </div>
+        </div>
+        <label class="report-option">
+          <span class="row"><input type="checkbox" id="export-report"><strong data-i18n="reportTitle"></strong></span>
+          <svg viewBox="0 0 200 88" fill="none" aria-hidden="true">
+            <path d="M14 18H186M14 44H186M14 70H186" stroke="var(--line)"/>
+            <path d="M14 21L32 34 48 31 67 50 88 42 111 59 133 55 165 68 186 65" stroke="var(--teal)" stroke-width="3"/>
+            <path d="M14 37L32 41 48 51 67 32 88 37 111 24 133 34 165 18 186 23" stroke="#9280ec" stroke-width="3"/>
+          </svg>
+          <span data-i18n="reportHelp"></span>
+          <small>report.html + CSV</small>
+        </label>
         </div>
       </fieldset>
       <p id="export-fallback" data-i18n="browserDownload" hidden></p>
@@ -492,6 +508,24 @@
           <p id="panel-help"></p>
           <p id="panel-inheritance"></p>
           <div class="axis-settings">
+            <div class="axis-inputs panel-horizontal">
+              <label id="panel-axis-field"><span data-i18n="xAxis"></span><select id="panel-axis" aria-describedby="axis-note"></select></label>
+              <label id="break-field"><span data-i18n="axisBreak"></span>
+                <select id="panel-break" aria-describedby="break-help">
+                  <option value="auto" data-i18n="auto">Auto</option>
+                  <option value="off" data-i18n="breakOff">Off</option>
+                  <option value="manual" data-i18n="breakManual">Manual</option>
+                </select>
+              </label>
+              <span id="break-help" role="tooltip" data-i18n="breakHelp"></span>
+              <span class="relative-tip" role="tooltip" data-i18n="relativeHelp"></span>
+            </div>
+            <div id="axis-note"></div>
+            <div class="axis-inputs" id="manual-gap" hidden>
+              <label><span data-i18n="gapStart"></span><input type="number" id="gap-start" step="any"></label>
+              <label><span data-i18n="gapEnd"></span><input type="number" id="gap-end" step="any"></label>
+            </div>
+            <p id="gap-error" role="alert" data-i18n="invalidGap" hidden></p>
             <div class="row">
               <strong data-i18n="axisRange">Panel axis ranges</strong><div class="spacer"></div>
               <button type="button" id="axes-auto" data-i18n="autoAxes">Reset to auto</button>
@@ -508,11 +542,55 @@
       </div>
       <div class="row editor-footer">
         <button type="button" id="panel-reset" class="soft" data-tip="resetHelp" data-i18n="resetPanel">Reset panel</button>
-        <div class="spacer"></div>
-        <button type="button" id="panel-cancel" class="soft" data-i18n="cancel">Cancel</button>
-        <button type="submit" class="action" data-i18n="apply">Apply</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="about-dialog" aria-labelledby="about-title" aria-describedby="about-summary">
+    <div class="about-banner">
+      <button class="icon" data-icon="close" data-aria="close" autofocus></button>
+      <h2 class="row" id="about-title">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="#f1ae08" d="M1 27 14 4h5L6 27z"/>
+          <path fill="white" d="m11 27 10-18 10 18h-6l-4-8-4 8z"/>
+        </svg>
+        RunAtlas
+      </h2>
+      <p id="about-summary" data-i18n="aboutSummary"></p>
+      <svg class="about-traces" viewBox="0 0 440 58" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="about-glow" x2="0" y2="1">
+            <stop stop-color="#ffb71e" stop-opacity=".25"/>
+            <stop offset="1" stop-color="#ffb71e" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path stroke="#71d4e8" opacity=".55" d="M0 35Q22 20 46 31T99 36T159 42T212 34T275 39T335 31T385 33T440 19"/>
+        <path fill="url(#about-glow)" stroke="none" d="M0 47Q33 36 58 42T121 36T183 34T238 30T287 26T346 20T405 12L440 6V58H0Z"/>
+        <path stroke="#ffc044" d="M0 47Q33 36 58 42T121 36T183 34T238 30T287 26T346 20T405 12L440 6"/>
+        <circle cx="405" cy="12" r="8" fill="#ffc044" opacity=".18"/>
+        <circle cx="405" cy="12" r="3.5" fill="#ffc044" stroke="#1b2028"/>
+      </svg>
+    </div>
+    <div class="about-links">
+      <a href="https://github.com/bot-learner/RunAtlas" target="_blank" rel="noopener noreferrer">
+        <span data-icon="branch"></span><span><strong>GitHub</strong><small>bot-learner/RunAtlas</small></span><span data-icon="external"></span>
+      </a>
+      <a href="https://pypi.org/project/runatlas/" target="_blank" rel="noopener noreferrer">
+        <span data-icon="cube"></span><span><strong>PyPI</strong><small data-i18n="aboutPackage"></small></span><span data-icon="external"></span>
+      </a>
+      <a href="https://github.com/bot-learner/RunAtlas/blob/main/skills/runatlas/references/usage.md" target="_blank" rel="noopener noreferrer">
+        <span data-icon="book"></span><span><strong data-i18n="aboutDocs"></strong><small data-i18n="aboutDocsHint"></small></span><span data-icon="external"></span>
+      </a>
+      <a href="https://github.com/bot-learner/RunAtlas/issues" target="_blank" rel="noopener noreferrer">
+        <span data-icon="issue"></span><span><strong>GitHub Issues</strong><small data-i18n="aboutIssuesHint"></small></span><span data-icon="external"></span>
+      </a>
+      <a href="https://github.com/bot-learner/RunAtlas/discussions" target="_blank" rel="noopener noreferrer">
+        <span data-icon="feedback"></span><span><strong>GitHub Discussions</strong><small data-i18n="aboutDiscussionsHint"></small></span><span data-icon="external"></span>
+      </a>
+    </div>
+    <div class="about-footer row">
+      <span>© 2026 RunAtlas contributors</span>
+      <a href="https://github.com/bot-learner/RunAtlas/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="aboutLicense">MIT License</a>
+    </div>
   </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <div class="row guide-title">
@@ -528,7 +606,7 @@
     </div>
   </dialog>
   <dialog id="login" class="auth-dialog" aria-labelledby="login-heading">
-    <div class="row account-brand"><img src="/mark.svg" width="30" height="30" alt="">RunAtlas</div>
+    <div class="row account-brand"><img src="/mark.svg" width="30" height="30" alt="">RunAtlas<span class="version-badge" title="RunAtlas {{version}}">{{version_label}}</span></div>
     <h2 id="login-heading"></h2>
     <form id="login-form">
       <p class="caption" id="login-help" data-i18n="tokenHelp"></p>

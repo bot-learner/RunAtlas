@@ -1,15 +1,20 @@
 """Build a static, subpath-safe RunAtlas demo using only the standard library."""
 
 import argparse
+import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
 import shutil
 import tempfile
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / "src"))
+from runatlas.distribution import dashboard_html, report_template
+
 WEB = ROOT / "src" / "runatlas" / "web"
 SITE = ROOT / "dist" / "demo"
 DEMO_FILES = ("demo.css", "storage.js", "demo.js", "mock-api.js", "datasets.js", "simulation.js", "downloads.js")
@@ -20,7 +25,7 @@ POLICY = ("default-src 'self'; connect-src 'none'; object-src 'none'; base-uri '
 def render(out):
     # Only copy assets referenced by the production page. Never publish the repo,
     # a training directory, the Python server, or an old release from dist/.
-    page = (WEB / "index.html").read_text(encoding="utf-8")
+    page = dashboard_html()
     assets = set(re.findall(r'(?:src|href)="/([\w.-]+)"', page))
     if not {"theme.js", "app.js", "mark.svg"} <= assets:
         raise ValueError("RunAtlas dashboard entry points changed")
@@ -29,13 +34,18 @@ def render(out):
         if source.is_symlink() or source.suffix not in {".css", ".js", ".svg"}:
             raise ValueError(f"Unexpected asset {source}")
         if source.suffix == ".js":
-            # Use tab-local, namespaced preferences even for the early theme script.
+            # Route storage through the demo namespace, including the early theme script.
             js = re.sub(r"\b(?:local|session)Storage\.", "demoStorage.", source.read_text(encoding="utf-8"))
             (out / name).write_text(js, encoding="utf-8")
         else:
             shutil.copyfile(source, out / name)
     for name in DEMO_FILES:
-        shutil.copyfile(HERE / name, out / name)
+        if name == "mock-api.js":
+            js = (HERE / name).read_text(encoding="utf-8")
+            js = js.replace('"__OFFLINE_TEMPLATE__"', json.dumps(report_template()))
+            (out / name).write_text(js, encoding="utf-8")
+        else:
+            shutil.copyfile(HERE / name, out / name)
     page = page.replace('src="/', 'src="./').replace('href="/', 'href="./')
     page = page.replace('<script src="./theme.js">',
                         f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">\n'

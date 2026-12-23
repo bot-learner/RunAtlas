@@ -46,6 +46,16 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr)
         return result.stdout + result.stderr
 
+    def test_dashboard_version_badge(self):
+        from runatlas.distribution import dashboard_html
+        with build_opener(ProxyHandler({})).open(self.server()) as response:
+            page = response.read().decode()
+        self.assertIn(f'title="RunAtlas {__version__}"', page)
+        self.assertNotIn("{{version", page)
+        for version, label in [("0.9.0b1", "0.9 Preview"), ("0.9.0b2", "0.9 Preview 2"),
+                               ("0.9.0", "0.9.0"), ("1.1.2", "1.1.2")]:
+            self.assertIn(f'title="RunAtlas {version}">{label}</span>', dashboard_html(version))
+
     def test_first_run_through_logout(self):
         url = self.server()
         self.assertIn("Connected", self.cli("login", "--url", url + "/"))
