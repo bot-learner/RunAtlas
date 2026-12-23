@@ -25,8 +25,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m unittest discover -s tests -p test_onboarding.py
-      - run: python -m unittest discover -s tests -p test_service.py
-      - run: python -m unittest discover -s tests -p test_system.py
-      - run: python -m unittest discover -s tests -p test_sdk.py
-      - run: python -m unittest discover -s tests -p test_accounts.py
+      - name: Check SDK and service
+        shell: python
+        run: |
+          import sys, unittest
+          suite = unittest.TestSuite(unittest.defaultTestLoader.discover("tests", pattern=f"test_{part}.py")
+                                     for part in ("onboarding", "service", "system", "sdk", "accounts"))
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          for case, detail in result.errors + result.failures:
+              message = detail[-3000:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title={case.id()}::{message}")
+          sys.exit(not result.wasSuccessful())
