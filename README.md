@@ -20,10 +20,10 @@
   <a href="README.zh-CN.md">中文</a>
 </p>
 
-[![RunAtlas workspace showing run pinning, panel resizing, box zoom, dark mode, and chart export](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
+[![RunAtlas workspace showing synchronized cursors, run pinning, panel resizing, box zoom, experiment comparison and dark mode](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
 
 <p align="center">
-  <em>Which learning rate schedule wins? Pin the baseline and zoom in on the last 100 steps.</em>
+  <em>Which learning rate schedule wins? Sync the charts, pin the baseline and compare the results.</em>
 </p>
 
 ## Quick start

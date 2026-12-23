@@ -20,10 +20,10 @@
   <a href="README.md">English</a>
 </p>
 
-[![RunAtlas 工作区演示实验置顶、面板拉伸、框选放大、深色模式和图表导出](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
+[![RunAtlas 工作区演示十字线同步、实验置顶、面板拉伸、框选放大、实验对比和深色模式](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
 
 <p align="center">
-  <em>哪种学习率策略效果最好？把基线实验置顶，框选最后 100 步，放大看看。</em>
+  <em>哪种学习率策略效果最好？开启图表联动，把基线实验置顶，再对比各组结果。</em>
 </p>
 
 ## 快速开始
