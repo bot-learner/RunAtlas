@@ -1,0 +1,32 @@
+name: RunAtlas platform checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+permissions:
+  contents: read
+jobs:
+  sdk-and-service:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.12", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: "1"
+      PYTHONPATH: src
+      CUDA_VISIBLE_DEVICES: ""
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -p test_onboarding.py
+      - run: python -m unittest discover -s tests -p test_service.py
+      - run: python -m unittest discover -s tests -p test_system.py
+      - run: python -m unittest discover -s tests -p test_sdk.py
+      - run: python -m unittest discover -s tests -p test_accounts.py

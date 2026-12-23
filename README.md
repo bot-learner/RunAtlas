@@ -28,14 +28,14 @@
 
 ## Quick start
 
-**0.9 Preview 2** adds interactive offline HTML reports, adaptive smoothing, per-panel X axes with automatic breaks, and auto-saving panel settings. Install the preview on both the dashboard server and the training machine. For the stable version, use `python -m pip install runatlas`.
+**RunAtlas 0.9.0** adds multi-seed statistics, interactive offline HTML reports and adaptive smoothing. Each chart has its own X axis and gap controls.
 
 **Python 3.10+ · Zero third-party runtime dependencies · [MIT license](LICENSE)**
 
 Both the Python SDK and the dashboard server use only the standard library. Install [RunAtlas from PyPI](https://pypi.org/project/runatlas/) without changing your training dependencies. No Docker or cloud account required.
 
 ```bash
-python -m pip install runatlas==0.9.0b2
+python -m pip install --upgrade runatlas
 runatlas serve --background
 ```
 
@@ -46,6 +46,8 @@ Open [your dashboard](http://127.0.0.1:5093/). To see your first curves, run `ru
 > “Use `$runatlas` to log training loss every 10 steps and validation accuracy after each epoch.”
 
 ## Inside the workspace
+
+Use [Compare](skills/runatlas/references/usage.md#对比实验) to spot differences in settings and results. Turn on **Sync** to inspect the same step across charts, customize line styles and export figures in **Publication mode**.
 
 | Goal | What to try |
 | --- | --- |
@@ -78,7 +80,7 @@ Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the 
 The skill is included in the source repository and deployment ZIP. If you installed RunAtlas with pip, get the skill files first.
 
 ```bash
-git clone --branch v0.9.0b2 https://github.com/bot-learner/RunAtlas.git
+git clone --branch v0.9.0 https://github.com/bot-learner/RunAtlas.git
 cd RunAtlas
 ```
 

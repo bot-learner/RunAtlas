@@ -1,12 +1,13 @@
-.panel-horizontal {margin:0 0 12px;position:relative}
+.axis-inputs.panel-horizontal {grid-template-columns:minmax(0,1fr);gap:14px;margin:0 0 12px;position:relative}
 #break-field>span {border-bottom:1px dotted var(--muted);cursor:help}
 #break-help,.relative-tip {
-  display:none;position:absolute;bottom:calc(100% + 7px);right:0;width:100%;z-index:4;
+  display:none;position:fixed;box-sizing:border-box;text-align:left;z-index:4;
   padding:10px 12px;border:1px solid var(--border);border-radius:7px;
   background:var(--surface);color:var(--ink);box-shadow:0 4px 16px #0002;
   font-size:12px;line-height:1.5;white-space:pre-line;pointer-events:none
 }
-.stat-control:has(.relative-tip) {position:relative}
+.relative-tip {white-space:normal}
+#break-help strong,.relative-tip strong {display:block;color:var(--teal);margin-bottom:4px;font-size:13px}
 :is(.panel-horizontal,.stat-control):has(select:open option[value="relative"]:hover) > .relative-tip {
   display:block;color:var(--ink);font-weight:400
 }
@@ -28,7 +29,9 @@
 .history summary,.stat-groups summary {cursor:pointer;font-weight:600;overflow-wrap:anywhere}
 .history details {border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .history .packages {font-size:13px;border:0;padding:0}
-.history pre,.history .paths {max-height:290px;overflow:auto}
+:is(.history .packages,.run-config) pre {direction:rtl}
+:is(.history .packages,.run-config) pre > span {display:block;direction:ltr;text-align:left}
+.history pre,.history .paths,.run-config pre {max-height:290px;overflow:auto}
 .launch-fields,.path-row {display:grid;grid-template-columns:minmax(90px,15%) 1fr;gap:10px;font-size:13px;margin:12px 0}
 .launch-fields dt {color:var(--muted)}
 .launch-fields dd,.path-row code {margin:0;overflow-wrap:anywhere;font-family:monospace;white-space:pre-wrap}
@@ -219,4 +222,59 @@ body.statistics-view #content {max-width:1640px;margin:auto;padding:0 clamp(16px
   .stat-table td:first-child,.stat-table td:last-child {grid-column:1/-1}
   .stat-table td:first-child {font-weight:600}
   .stat-table td[data-label]::before {content:attr(data-label);margin-right:6px;color:var(--muted);font-weight:400}
+}
+
+/* Side-by-side experiment comparison */
+body.compare-view .layout {grid-template-columns:var(--rail) minmax(0,1fr)}
+body.compare-view :is(aside,#workspace-toolbar) {display:none!important}
+body.compare-view #content {padding:0}
+.compare-page {display:grid;grid-template-columns:clamp(215px,22vw,330px) minmax(0,1fr);min-height:calc(100dvh - var(--top))}
+.compare-picker {background:var(--surface);border-right:1px solid var(--line);padding:18px;position:sticky;top:var(--top);height:calc(100dvh - var(--top));display:flex;flex-direction:column;gap:14px}
+.compare-list {overflow:auto}
+.compare-picker input[type=search] {padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--control);color:var(--ink)}
+.compare-page input[type=checkbox] {accent-color:var(--teal);width:15px;height:15px;flex:none}
+.compare-page label {cursor:pointer;display:flex;gap:8px;align-items:center;font-size:13px}
+.compare-list label {padding:10px 6px;overflow-wrap:anywhere;border-radius:6px}
+.compare-list label:hover {background:var(--control)}
+.compare-list label:has(:checked) {background:var(--wash);color:var(--teal)}
+.compare-main {min-width:0;padding:clamp(14px,2vw,32px)}
+.compare-main>.row {flex-wrap:wrap;margin-bottom:18px}
+.compare-main h1 {flex:1;font-size:22px;white-space:nowrap}
+.compare-main h2 {font-size:16px;margin:22px 0 10px}
+.compare-wrap {overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:9px;max-height:55dvh}
+.compare-wrap table {width:100%;border-spacing:0;font-size:13px;table-layout:fixed;min-width:var(--compare-min)}
+.compare-wrap :is(th,td) {padding:11px 14px;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:normal}
+.compare-wrap th {font-weight:550;background:var(--control)}
+.compare-wrap thead th {position:sticky;top:0;z-index:2}
+.compare-wrap tr th:first-child {position:sticky;left:0;z-index:1}
+.compare-wrap thead tr th:first-child {z-index:3;width:clamp(130px,16vw,205px)}
+.compare-wrap thead th span {display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px}
+.compare-wrap>p {padding:12px 14px;margin:0}
+.compare-wrap .different {color:var(--teal);background:var(--wash);font-weight:600}
+@media(max-width:760px) {
+  .compare-page {grid-template-columns:minmax(0,1fr);align-content:start}
+  .compare-picker {position:static;height:auto;max-height:35dvh;padding:12px}
+}
+#cursor-sync {display:inline-flex;align-items:center;gap:7px;padding:7px 9px;font-size:13px}
+#cursor-sync[aria-checked=true] {color:var(--teal);background:var(--wash);border-color:var(--teal)}
+#cursor-sync i,.paper-toggle i {width:26px;height:15px;border-radius:12px;background:var(--hover-border);display:block;position:relative;flex:none}
+#cursor-sync i:before,.paper-toggle i:before {content:"";position:absolute;top:3px;left:3px;width:9px;height:9px;background:white;border-radius:50%;transition:transform .12s}
+#cursor-sync[aria-checked=true] i,.paper-toggle[aria-checked=true] i {background:var(--teal)}
+#cursor-sync[aria-checked=true] i:before,.paper-toggle[aria-checked=true] i:before {transform:translateX(11px);background:var(--surface)}
+@media(max-width:1200px) {#cursor-sync span {display:none}}
+.chart-menu.chart-download {width:min(272px,calc(100vw - 16px));padding:8px;overflow:auto}
+.chart-download .paper-toggle {flex-direction:row;font-weight:550}
+.chart-download .paper-toggle[aria-checked=true] {background:var(--wash);color:var(--teal)}
+.paper-options label {display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 5px;font-size:12px;color:var(--subtle)}
+.paper-options select {font-size:12px;width:145px;background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:5px}
+.paper-formats {display:grid;grid-template-columns:1fr 1fr;gap:4px;border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+.paper-hint {
+  position:fixed;inset:auto;margin:0;pointer-events:none;width:min(258px,calc(100vw - 24px));
+  padding:11px 13px;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  color:var(--ink);font-size:12px;line-height:1.5;box-shadow:0 5px 18px #0002
+}
+
+.compare-wrap:has(.compare-window) {overflow-anchor:none}
+.compare-wrap .compare-window tbody :is(th,td) {
+  height:40px;line-height:18px;padding-block:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden
 }

@@ -116,6 +116,26 @@ class SDKTests(unittest.TestCase):
         self.assertEqual(self.client.request("GET",self.path)["series"],
                          {"val":[[12,8],[13,7],[14,6],[15,5]]})
 
+    def test_manual_sync_rate_limit_is_bounded_and_reuses_event(self):
+        from runatlas.delivery import RateLimited, transmit
+        with runatlas.init(run_id="trial", mode="offline", capture_environment=False) as run:
+            run.log({"loss": .5}, step=3)
+        events = []
+        def limited(*args):
+            events.append(args[5])
+            if len(events) <= 5:
+                raise RateLimited("busy", "2")
+            return transmit(*args)
+        with patch("runatlas.delivery.transmit", limited), patch("runatlas.delivery.time.sleep") as sleep:
+            with self.assertRaises(RateLimited):
+                run.sync()
+            self.assertEqual(sleep.call_count, 3)
+            self.assertEqual(run.pending, 3)
+            self.assertEqual(run.sync(), 3)
+            sleep.assert_called_with(2)
+        self.assertEqual(len(set(events[:6])), 1)
+        self.assertEqual(self.client.request("GET", self.path)["series"], {"loss":[[3,.5]]})
+
     def test_replay_after_process_exit_and_offline_resume(self):
         cmd = [sys.executable, "-B", "-c", """import runatlas
 with runatlas.init(run_id='trial', mode='offline', capture_environment=False, console=True):

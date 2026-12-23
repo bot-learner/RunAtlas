@@ -86,3 +86,29 @@ test("an exported discontinuous trace has a break label and no connecting stroke
   assert.equal(fig.traces.length,2);
   assert.ok(fig.text.some(t=>t.value==="//"));
 });
+
+test("exports use the same curve width and separate raw opacity as the canvas",()=>{
+  const domain = {xMin:0,xMax:10,yMin:0,yMax:5};
+  const data = [0,10].map(x=>({x,avg:2,value:4}));
+  const stroke = {width:3.5,opacity:65,rawOpacity:8};
+  const run = {id:"r",name:"run",color:"#112233",label:"EMA",data,stroke,original:true};
+  const [raw,avg] = ui.chartFigure("loss",{domain,series:[run]}).traces;
+  assert.equal(raw.alpha,.08);
+  assert.equal(avg.alpha,.65);
+  assert.equal(avg.width,3.5);
+});
+
+test("paper export uses physical sizing and keeps the next ordinary export unchanged",()=>{
+  const domain={xMin:0,xMax:12,yMin:0,yMax:4};
+  const run={id:"r",name:"A (v1)",color:"#abcd12",data:[{x:1,avg:1,value:2}],label:"Raw"};
+  const snapshot={domain,series:[run]};
+  const fig=ui.chartFigure("Title",snapshot,"Step",{mm:85,pt:9,weight:1.5,legend:"bottom"});
+  assert.equal(fig.background,"#ffffff");
+  assert.equal(fig.width,85*144/25.4);
+  assert.equal(fig.traces[0].width,3);
+  assert.ok(fig.text.some(t=>t.value===run.name && t.y>fig.area.y+fig.area.height && t.size===18));
+  assert.ok(ui.paperLabels(fig).includes("A \\(v1\\)"));
+  const normal=ui.chartFigure("Title",snapshot,"Step");
+  assert.equal(normal.width,960);
+  assert.equal(normal.traces[0].ink,run.color);
+});

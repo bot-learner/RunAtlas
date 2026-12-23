@@ -1,21 +1,31 @@
 "use strict";
 
-function runHistory(run) {
-  const root = el("section","detail history");
-  const path = url(run.id);
+function runHistory(run, previous) {
+  const key = url(run.id) + "/records";
+  const group = run.metadata.group ?? run.config.group, seed = run.metadata.seed ?? run.config.seed;
+  const identity = JSON.stringify([key, locale, group, seed]);
+  const root = previous?.dataset.identity === identity ? previous : el("section","detail history");
+  if (root === previous && root.records && root.recordId === run.record_id) return root;
+  if (root !== previous) {
+    root.dataset.identity = identity;
+    root.append(el("h2","",tr("reproducibility")));
+    if (group != null || seed != null) root.append(el("p","",[group,seed == null ? "" : "Seed " + seed].filter(Boolean).join(" · ")));
+  }
+  root.querySelector(".error")?.remove();
   const abort = new AbortController();
   disposers.push(() => abort.abort());
-  root.append(el("h2","",tr("reproducibility")));
-  const group = run.metadata.group ?? run.config.group, seed = run.metadata.seed ?? run.config.seed;
-  if (group != null || seed != null) root.append(el("p","",[group,seed == null ? "" : "Seed " + seed].filter(Boolean).join(" · ")));
-  const key = path + "/records";
   const record = state.launchHistory;
   const load = record?.key === key && record.recordId === run.record_id ? Promise.resolve(record)
     : apiResponse(key,null,"GET",abort.signal).then(res => res.json());
   load.then(({records}) => {
     if (abort.signal.aborted) return;
     state.launchHistory = {key,recordId:run.record_id,records};
-    if (!records.length) return root.append(el("p","",tr("noHistory")));
+    root.records = true;
+    root.recordId = run.record_id;
+    root.querySelector(".no-history")?.remove();
+    if (!records.length) return root.append(el("p","no-history",tr("noHistory")));
+    const firstLaunch = root.querySelector(".launch");
+    const paths = root.querySelector(".paths");
     const checkpoints = records.filter(item=>item.kind === "checkpoint");
     if (checkpoints.length) {
       const list = el("details","paths");
@@ -25,10 +35,16 @@ function runHistory(run) {
         row.append(el("span","caption",tr("step")+" "+data.step),el("code","",data.path));
         list.append(row);
       }
-      list.open = true;
-      root.append(list);
+      list.open = paths?.open ?? true;
+      const offset = paths?.scrollTop ?? 0;
+      if (paths) paths.replaceWith(list);
+      else root.insertBefore(list, firstLaunch);
+      list.scrollTop = offset;
     }
-    for (const {data,time} of records.filter(item=>item.kind === "launch")) {
+    // Records are append-only and newest first. Checkpoints never invalidate a launch.
+    const launches = records.filter(item=>item.kind === "launch");
+    const added = launches.length - root.querySelectorAll(".launch").length;
+    for (const {data,time} of launches.slice(0, added)) {
       const launch = el("details","launch");
       launch.open = !root.querySelector(".launch");
       launch.append(el("summary","",tr("launch") + " · " + new Date(time*1000).toLocaleString(locale)));
@@ -42,10 +58,12 @@ function runHistory(run) {
       for (const [label,items] of [["Python / pip",data.python_packages],["Conda",data.conda_packages]]) {
         if (!Array.isArray(items) || !items.length) continue;
         const packages = el("details","packages");
-        packages.append(el("summary","",label+" ("+items.length+")"),el("pre","",items.join("\n")));
+        const scroll = el("pre");
+        scroll.append(el("span","",items.join("\n")));
+        packages.append(el("summary","",label+" ("+items.length+")"),scroll);
         launch.append(packages);
       }
-      root.append(launch);
+      root.insertBefore(launch, firstLaunch);
     }
   }).catch(error => { if (!abort.signal.aborted) root.append(el("p","error",error.message)); });
   return root;

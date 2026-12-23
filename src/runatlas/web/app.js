@@ -10,6 +10,8 @@ const paths = {
   issue:statusRing + "M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
   feedback:"M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 9h8m-8 4h5",
   sliders:"M3 6h4m4 0h10M3 18h10m4 0h4M3 12h12m4 0h2M7 4h4v4H7zM15 10h4v4h-4zM13 16h4v4h-4z",
+  compare:"M3 4h7v16H3z M14 4h7v16h-7z M6 8h1m10 0h1M6 12h1m10 0h1",
+  crosshair:"M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
   stats:"M3 3v18h18M7 16V9m5 7V4m5 12v-5",
   media:"M3 4h18v16H3zM10 8l6 4-6 4z",
   motion:"M2 6h7M4 12h3M2 18h7M12 6l9 6-9 6z",
@@ -113,7 +115,7 @@ const state = {
   panelOrder:[], panelGroups:new Map(), groupOrder:[], panelWidths:new Map()
 };
 const visibleRun = r => runShown(r) && matchesRules(r,state.runFilter);
-const selected = () => state.tab === "statistics"
+const selected = () => state.tab === "compare" ? comparisonRuns() : state.tab === "statistics"
   ? statisticsRuns(state.runs,getPref("analyses",[]).flatMap(item=>item.runIds))
   : state.runs.filter(r => state.focus ? state.focus === r.id : visibleRun(r));
 const current = () => selected()[0] || state.runs[0];
@@ -169,7 +171,7 @@ function readRoute() {
   if (section === "runs" && id && ["charts","gpu","overview","logs","files","media"].includes(tab)) {
     return {project, tab, id};
   }
-  return {project, tab:["statistics","table"].includes(section) ? section : "workspace", id:""};
+  return {project, tab:["statistics","table","compare"].includes(section) ? section : "workspace", id:""};
 }
 let route = readRoute();
 // Keep the entry point in browser history so reloads and run tab switches
@@ -284,6 +286,7 @@ function changeProject(project, runs) {
   state.trashCount = 0;
   $("storage-dialog").close();
   state.project = project;
+  cursorLink.enabled = project && getPref("cursorSync",false) === true;
   state.runs = [];
   state.hiddenRuns = project ? loadHiddenRuns(runs) : new Set();
   state.data.clear();
@@ -384,8 +387,8 @@ async function refresh(force = false, pinChange = null) {
       state.focus = "";
       state.tab = "workspace";
     }
-    const charts = ["workspace","charts","statistics"].includes(state.tab);
-    const excluded = charts && state.tab !== "statistics" ? excludedMetrics() : new Set();
+    const charts = ["workspace","charts","statistics","compare"].includes(state.tab);
+    const excluded = charts && !["statistics","compare"].includes(state.tab) ? excludedMetrics() : new Set();
     const missing = charts ? selected().filter(r => needsMetrics(r,excluded)) : [];
     const fresh = await loadMetrics(missing,generation,excluded);
     if (generation !== state.generation) return;
@@ -564,7 +567,7 @@ function seriesFor(key, panel, previous, range) {
       old.adaptive?.jump === opts.adaptive?.jump;
     const samples = reuse ? old.samples : traceData(points,opts.mode,opts.strength,relative,opts.adaptive?.jump);
     series.push({id:run.id, name:run.name, runId:combined ? run.runId : run.id,
-      style:combined ? run.style : undefined,
+      style:combined ? run.style : undefined, stroke:strokeFor(panel,run.id),
       color:combined ? lineColor(run.runId) : panel?.colors.get(run.id) ?? lineColor(run.id),
       startedAt:run.metadata?.started_at, created:run.created,
       mode:opts.mode, original:opts.original, automatic:opts.automatic, adaptive:opts.adaptive, label:smoothingLabel(opts),
@@ -732,7 +735,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   footer.append(smoothing,el("div","spacer"),hint,scope,el("div","spacer"),xLabel,resetHint);
   root.append(head, stats, plot, footer);
   if (!preview) setupResize(root, key);
-  const chart = drawChart(plot, defer ? [] : series, initialZoom, zoom, panel?.axes, Boolean(preview));
+  const chart = drawChart(plot, defer ? [] : series, initialZoom, zoom, panel?.axes, Boolean(preview), !preview);
   const download = chartExportButton(chart, panelName(key), !series.length, xLabel.textContent);
   right.append(download);
   function openLegend(event) {
@@ -950,7 +953,7 @@ async function saveRunNotes(run, notes) {
   }
 }
 
-function detail(r) {
+function detail(r, previousConfig) {
   const root = el("section", "detail");
   const row = el("div", "row summary"), name = el("div", "row");
   setCurveColor(name, state.colors.get(r.id));
@@ -970,11 +973,16 @@ function detail(r) {
   notes.oninput = () => drafts.set(path, notes.value);
   root.append(el("h3","note-heading",tr("noteTitle")),notes,
     button(tr("saveNotes"), "link", () => saveRunNotes(r, notes.value)));
-  const config = el("section","detail");
-  config.append(el("h2","",tr("configTitle")),el("pre","",JSON.stringify(r.config,null,2)));
-  const overview = document.createDocumentFragment();
-  overview.append(root,runHistory(r),config);
-  return overview;
+  const config = previousConfig ?? el("section","detail run-config");
+  if (!previousConfig) {
+    const scroll = el("pre");
+    scroll.append(el("span"));
+    config.append(el("h2","",tr("configTitle")),scroll);
+  }
+  const text = config.querySelector("pre > span");
+  const json = JSON.stringify(r.config,null,2);
+  if (text.textContent !== json) text.textContent = json;
+  return {root, config};
 }
 function empty(title, desc, guide = false) {
   const panel = el("div", "empty");
@@ -1047,7 +1055,7 @@ async function loadMetrics(missing,generation,excluded) {
   const filter = excluded.size ? {exclude:[...excluded]} : undefined;
   const paths = missing.map(r => url(r.id) + (filter ? "/series" : ""));
   // Keep charts on screen during live updates. Only show progress for uncached views.
-  if (selected().some(r => state.data.has(r.id))) {
+  if (state.tab === "compare" || selected().some(r => state.data.has(r.id))) {
     return readSeries(paths,generation,filter,response => response.json());
   }
   return loadWithProgress(paths,generation,"loadingMetrics",filter);
@@ -1137,6 +1145,9 @@ function syncHeader() {
   document.body.classList.toggle("project-home", home);
   document.body.classList.toggle("project-view", overview);
   document.body.classList.toggle("workspace-view", state.tab === "workspace");
+  document.body.classList.toggle("compare-view",state.tab === "compare");
+  $("cursor-sync").hidden = !["workspace","charts","gpu"].includes(state.tab);
+  $("cursor-sync").setAttribute("aria-checked",String(cursorLink.enabled));
   document.body.classList.toggle("statistics-view",state.tab === "statistics");
   const project = state.projects.find(p => p.id === state.project);
   document.title = (project?.name || tr("projects")) + " · " + (globalThis.runatlasDemo?.title || "RunAtlas");
@@ -1269,10 +1280,11 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   if (!retained) while (disposers.length) disposers.pop()();
   // Keep the old chart grid in place until its replacement is ready. A layout
   // pass on an empty workspace would clamp the document scroll position to 0.
-  if (!["workspace","charts","gpu"].includes(state.tab)) content.replaceChildren();
+  if (!["workspace","charts","gpu","overview","compare"].includes(state.tab)) content.replaceChildren();
   syncHeader();
   if (state.tab === "projects") return renderProjectHub();
   if (state.tab === "project") return renderProjectOverview(content);
+  if (state.tab === "compare") return showComparisonPage(content);
   if (state.tab === "statistics") return showStatistics(content);
   if (!state.runs.length) return empty(tr("firstRun"), tr("firstHelp"), true);
   if (state.tab === "table") return renderTable();
@@ -1282,13 +1294,21 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   if (state.tab === "logs") return showLogs(content, url(state.focus));
   if (state.tab === "files") return showFiles(content, url(state.focus));
   if (state.tab === "overview") {
-    content.append(detail(current()));
+    const run = current();
+    const history = runHistory(run, content.querySelector(".history"));
+    const {root, config} = detail(run, history.nextElementSibling);
+    // Keep nested disclosure and scroll positions intact across live updates.
+    if (history.parentNode === content) {
+      history.previousElementSibling.replaceWith(root);
+    } else content.replaceChildren(root, history, config);
+    const previousSummary = config.nextElementSibling;
     const values = state.summary?.id === state.focus && state.summary.values;
     if (values && Object.keys(values).length) {
       const section = el("section","detail");
       section.append(el("h2","",tr("summary")),el("pre","",JSON.stringify(values,null,2)));
-      content.append(section);
-    }
+      if (previousSummary) previousSummary.replaceWith(section);
+      else content.append(section);
+    } else previousSummary?.remove();
     return;
   }
   updateLayoutReset();
@@ -1375,7 +1395,7 @@ bindProjectControls();
 $("projects").onchange = e => { location.hash = "#/" + e.target.value + (state.tab === "project" ? "/overview" : "/workspace"); };
 $("project-overview").onclick = () => navigate("project");
 $("menu").onclick = $("reveal").onclick = () => {
-  if (state.tab !== "workspace" && !(["statistics","project","table"].includes(state.tab) && matchMedia("(max-width: 1000px)").matches)) return navigate("workspace");
+  if (state.tab !== "workspace" && !(["statistics","compare","project","table"].includes(state.tab) && matchMedia("(max-width: 1000px)").matches)) return navigate("workspace");
   document.body.classList.toggle(matchMedia("(max-width: 1000px)").matches ? "open" : "compact");
 };
 $("hide").onclick = $("scrim").onclick = () => {
@@ -1406,6 +1426,12 @@ $("add-panel").onclick = () => editCalculation();
 $("find-run").oninput = () => changeRunPage(0);
 $("sort").onchange = () => {setPref("sort",$("sort").value); changeRunPage(0);};
 $("columns").onchange = () => { setPref("cols", $("columns").value); render({layoutOnly:true}); };
+$("cursor-sync").onclick = () => {
+  cursorLink.enabled = !cursorLink.enabled;
+  $("cursor-sync").setAttribute("aria-checked",String(cursorLink.enabled));
+  setPref("cursorSync",cursorLink.enabled);
+  cursorLink.clear();
+};
 $("find-metric").oninput = () => render({layoutOnly:true});
 $("reset-order").onclick = () => {
   if (window.confirm(tr("layoutWarning") + "\n\n" + tr("confirmLayout"))) resetLayout();

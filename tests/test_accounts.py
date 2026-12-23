@@ -106,8 +106,10 @@ class TestAccounts(unittest.TestCase):
     def test_isolated_stores_notifications_files_and_exports(self):
         self.enroll()
         self.assertEqual(self.member.call("/projects"), [])
-        for name in ["", "/logs", "/gpu", "/files", "/output.log", "/metrics.csv"]:
+        for name in ["", "/logs", "/gpu", "/files", "/output.log", "/metrics.csv",
+                     "/records", "/summary.json", "/config.json"]:
             self.member.call(RUN+name, status=404)
+        self.member.call(RUN+"/series", {"exclude":[]}, status=404)
         self.member.call("/projects/demo/export", {"runs":["same"]},status=404)
         self.member.call("/projects/demo/trash", {"runs":["same"]},status=404)
         cursor = self.server.activity

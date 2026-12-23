@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="/research.css">
   <script defer src="/axes.js"></script>
   <script defer src="/statistics.js"></script>
+  <script defer src="/compare.js"></script>
   <script defer src="/history.js"></script>
   <script defer src="/app.js"></script>
 </head>
@@ -132,6 +133,7 @@
       <button id="project-tab" class="icon" data-project-tab="project" data-icon="cube" data-i18n="project">Project</button>
       <button id="workspace" class="icon" data-project-tab="workspace" data-icon="chart" data-i18n="workspace">Workspace</button>
       <button id="table" class="icon" data-project-tab="table" data-icon="table" data-i18n="runs">Runs</button>
+      <button id="compare" class="icon" data-project-tab="compare" data-icon="compare" data-i18n="compare">Compare</button>
       <button id="statistics" class="icon" data-project-tab="statistics" data-icon="stats" data-i18n="statistics">Statistics</button>
       <button id="open-info" class="icon" data-run-tab="overview" data-icon="info" data-i18n="overview" hidden>Overview</button>
       <button id="curves" class="icon" data-run-tab="charts" data-icon="chart" data-i18n="charts" hidden>Charts</button>
@@ -201,6 +203,7 @@
             <label class="search" id="metric-search" data-icon="search">
               <input id="find-metric" type="search" data-placeholder="searchPanels" data-aria="searchMetrics">
             </label>
+            <button id="cursor-sync" class="soft" type="button" role="switch" aria-checked="false" data-icon="crosshair" data-aria="crosshair" data-tip="crosshairHelp"><span data-i18n="syncCursor">Sync</span><i></i></button>
             <button id="reset-order" class="icon soft" data-icon="reset" data-aria="resetOrder" aria-describedby="layout-warning" hidden>
               <span id="layout-warning" role="tooltip" data-i18n="layoutWarning"></span>
             </button>
@@ -490,24 +493,43 @@
             <h2 id="editor-title" data-i18n="editPanel">Edit panel</h2><div class="spacer"></div>
             <button class="icon" type="button" data-icon="close" data-aria="close"></button>
           </div>
-          <label for="panel-scope" data-i18n="applyTo">Apply to</label>
-          <div class="row editor-scope">
-            <button type="button" id="scope-color" class="swatch" data-aria="lineColor" data-tip="lineColor" aria-haspopup="dialog"></button>
-            <select id="panel-scope"></select>
+          <div class="editor-tabs" role="tablist" aria-labelledby="editor-title">
+            <button type="button" role="tab" id="curves-tab" aria-controls="curve-settings" aria-selected="true" data-i18n="curveTab">Curves</button>
+            <button type="button" role="tab" id="axes-tab" aria-controls="axis-settings" aria-selected="false" tabindex="-1" data-i18n="axesTab">Axes</button>
           </div>
-          <label for="panel-mode" data-i18n="smoothing">Smoothing</label>
-          <select id="panel-mode"></select>
-          <div id="panel-strength">
-            <label for="panel-number" id="panel-parameter" data-i18n="weight">Weight</label>
-            <div class="row">
-              <input type="range" id="panel-slider" data-aria="strength">
-              <input type="number" id="panel-number" required>
+          <div id="curve-settings" role="tabpanel" aria-labelledby="curves-tab">
+            <label for="panel-scope" data-i18n="applyTo">Apply to</label>
+            <div class="row editor-scope">
+              <button type="button" id="scope-color" class="swatch" data-aria="lineColor" data-tip="lineColor" aria-haspopup="dialog"></button>
+              <select id="panel-scope"></select>
             </div>
+            <p class="editor-hint" id="panel-inheritance"></p>
+            <label for="panel-mode" data-i18n="smoothing">Smoothing</label>
+            <select id="panel-mode"></select>
+            <div id="panel-strength">
+              <label for="panel-number" id="panel-parameter" data-i18n="weight">Weight</label>
+              <div class="row">
+                <input type="range" id="panel-slider" data-aria="strength">
+                <input type="number" id="panel-number" required>
+              </div>
+            </div>
+            <label id="panel-original-label"><input type="checkbox" id="panel-original"><span data-i18n="showOriginal">Show original</span></label>
+            <details class="editor-help">
+              <summary data-i18n="smoothGuide">How smoothing works</summary>
+              <p id="panel-help"></p>
+            </details>
+            <section class="stroke-controls">
+              <div class="row">
+                <strong data-i18n="lineStyle">Line style</strong><div class="spacer"></div>
+                <button type="button" id="stroke-reset" data-icon="reset" disabled><span data-i18n="strokeReset">Reset</span></button>
+              </div>
+              <label><span data-i18n="lineWidth">Width</span><input type="range" data-stroke="width" min="0.5" max="6" step="0.5"><output></output></label>
+              <label><span data-i18n="lineOpacity">Opacity</span><input type="range" data-stroke="opacity" min="0" max="100"><output></output></label>
+              <label><span data-i18n="rawOpacity">Raw opacity</span><input type="range" data-stroke="rawOpacity" min="0" max="100"><output></output></label>
+            </section>
           </div>
-          <label id="panel-original-label"><input type="checkbox" id="panel-original"><span data-i18n="showOriginal">Show original</span></label>
-          <p id="panel-help"></p>
-          <p id="panel-inheritance"></p>
-          <div class="axis-settings">
+          <div id="axis-settings" class="axis-settings" role="tabpanel" aria-labelledby="axes-tab" hidden>
+            <p class="editor-hint" data-i18n="sharedAxes"></p>
             <div class="axis-inputs panel-horizontal">
               <label id="panel-axis-field"><span data-i18n="xAxis"></span><select id="panel-axis" aria-describedby="axis-note"></select></label>
               <label id="break-field"><span data-i18n="axisBreak"></span>
@@ -517,8 +539,8 @@
                   <option value="manual" data-i18n="breakManual">Manual</option>
                 </select>
               </label>
-              <span id="break-help" role="tooltip" data-i18n="breakHelp"></span>
-              <span class="relative-tip" role="tooltip" data-i18n="relativeHelp"></span>
+              <span id="break-help" role="tooltip"><strong data-i18n="axisBreak"></strong><span data-i18n="breakHelp"></span></span>
+              <span class="relative-tip" role="tooltip"><strong data-i18n="relative"></strong><span data-i18n="relativeHelp"></span></span>
             </div>
             <div id="axis-note"></div>
             <div class="axis-inputs" id="manual-gap" hidden>

@@ -170,7 +170,8 @@ function editAnalysis(index = -1) {
   const relativeNote = el("p","axis-note",tr("relativeHelp"));
   relativeNote.id = "stat-relative-note";
   axis.setAttribute("aria-describedby",relativeNote.id);
-  const relativeTip = el("span","relative-tip",tr("relativeHelp"));
+  const relativeTip = el("span","relative-tip");
+  relativeTip.append(el("strong","",tr("relative")),tr("relativeHelp"));
   relativeTip.setAttribute("role","tooltip");
   axis.parentElement.append(relativeNote,relativeTip);
   const hint = el("p","stat-coverage");

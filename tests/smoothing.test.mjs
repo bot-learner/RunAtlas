@@ -231,3 +231,21 @@ test("small live appends ease weight changes without slowing deliberate zooms",(
   assert.ok(next.weight>prior.weight && next.weight<ui.adaptiveEMA(points,false).weight);
   assert.equal(ui.adaptiveEMA(points,false,{xMin:100,xMax:149},next).strength,45);
 });
+
+test("stroke overrides inherit untouched fields and survive panel storage",()=>{
+  const draft = ui.panelDraft();
+  draft.strokes.set("",{width:2,opacity:60,rawOpacity:15});
+  draft.strokes.set("a",{width:4,rawOpacity:0});
+  let serialized;
+  ui.state = {panels:new Map()};
+  ui.setPref = (_,value)=>{ serialized = JSON.stringify(value); };
+  ui.storePanel("loss",draft);
+  const saved = ui.loadPanels(JSON.parse(serialized)).get("loss");
+  assert.equal(ui.strokeFor(saved,"a").width,4);
+  assert.equal(ui.strokeFor(saved,"a").rawOpacity,0);
+  assert.equal(ui.strokeFor(saved,"a").opacity,60);
+  assert.equal(ui.strokeFor(saved,"b").width,2);
+  assert.equal(saved.runs.size,0);
+  saved.strokes.clear();
+  assert.equal(ui.customized(saved),false);
+});

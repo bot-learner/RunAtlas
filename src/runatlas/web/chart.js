@@ -584,10 +584,11 @@ function lineAt(series, frame, point) {
 }
 
 const mutedTraceAlpha = .15;
-function traceStyle(id, hover, original) {
-  if (hover && id !== hover) return {alpha:original ? .035 : mutedTraceAlpha, width:original ? 1 : 1.5};
-  if (hover) return {alpha:original ? .28 : 1, width:original ? 1 : 3};
-  return {alpha:original ? .18 : 1, width:original ? 1 : 1.9};
+function traceStyle(id, hover, original, stroke = {}) {
+  const alpha = (original ? stroke.rawOpacity ?? 20 : stroke.opacity ?? 100) / 100;
+  const width = original ? 1 : stroke.width ?? 2;
+  if (hover && id !== hover) return {alpha:alpha * mutedTraceAlpha, width:original ? 1 : width * .75};
+  return {alpha, width:hover && !original ? width + 1 : width};
 }
 
 // Include the neighbouring samples so lines crossing a zoom boundary stay intact.
@@ -687,7 +688,28 @@ function showComparison(tooltip, box, point, rows, active) {
 const themePixelBudget = 6 * 1024 * 1024;
 let cachedThemePixels = 0;
 
-function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false) {
+// Broadcast data coordinates once per frame. Only mounted, visible charts participate.
+const cursorLink = {
+  enabled:false, targets:new Set(), source:null, frame:0,
+  send(source,axis,x,raw) {
+    if (!this.enabled) return;
+    this.source = source;
+    this.position = {axis,x,raw};
+    if (!this.frame) this.frame = requestAnimationFrame(()=>{
+      this.frame = 0;
+      for (const target of this.targets) if (target !== this.source) target(this.position);
+    });
+  },
+  clear(source) {
+    if (!this.source || (source && source !== this.source)) return;
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.source = null;
+    for (const target of this.targets) target(null);
+  }
+};
+
+function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false, linked = false) {
   let layers;
   const [base, cursor] = box.querySelectorAll("canvas");
   const tooltip = box.querySelector(".tip"), badge = box.querySelector(".zoom-range");
@@ -830,7 +852,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     let hasTrace = !zoom && !Object.keys(axes).length;
     function plot(ctx, line, key, faded, theme, selected = "") {
       ctx.strokeStyle = ctx.fillStyle = curveColor(line.color, theme);
-      const style = traceStyle(line.id,selected,faded);
+      const style = traceStyle(line.id,selected,faded,line.stroke);
       ctx.globalAlpha = style.alpha;
       // A one-pixel stroke keeps dense, overlapping traces legible. Browsers
       // can draw it without tessellating a wide join for every turn.
@@ -838,7 +860,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       if (!trace) return;
       const {samples:points,count,field,offset} = trace;
       const value = field === 0 ? 1 : key;
-      ctx.lineWidth = !selected && crowded && count > columns ? 1 : style.width;
+      ctx.lineWidth = !selected && crowded && line.stroke?.width == null && count > columns ? 1 : style.width;
       ctx.lineJoin = "round";
       ctx.beginPath();
       // Keep both boundary segments, even when the box falls between two samples.
@@ -1028,6 +1050,10 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
   function watchPlot(active) {
     if (onScreen === active) return;
     onScreen = active;
+    if (linked) {
+      if (active) cursorLink.targets.add(receive);
+      else { cursorLink.targets.delete(receive); cursorLink.clear(receive); }
+    }
     const method = active ? "addEventListener" : "removeEventListener";
     document[method]("visibilitychange", restorePlot);
     base[method]("contextrestored", restorePlot);
@@ -1061,6 +1087,47 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     }
   }, {rootMargin:"250px"});
   visibility.observe(box);
+  function receive(position) {
+    if (!frame || !onScreen || drag || pointer || animation) return;
+    frame.clear();
+    if (!position || (axes.axis ?? "step") !== position.axis) return;
+    const {x,raw} = position;
+    const {overlay:ctx,view,px,py,top,bottom,left,right} = frame;
+    if (x<view.xMin || x>view.xMax || (!expanded && gaps.some(([a,b])=>x>a && x<b))) return;
+    const at = px(x);
+    ctx.save();
+    ctx.strokeStyle = getComputedStyle(box).getPropertyValue("--axis");
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(at,top); ctx.lineTo(at,bottom); ctx.stroke();
+    ctx.font = "11px system-ui";
+    const surface = getComputedStyle(box).getPropertyValue("--surface");
+    let y = top + 5;
+    for (const line of layers) {
+      if (!visible(line)) continue;
+      const {points,field,offset} = traceSource(line);
+      if (!points.length || x+offset<points[0][field] || x+offset>points.at(-1)[field]) continue;
+      const sample = nearest(points,x+offset,field);
+      const step = sample[field]-offset;
+      if (step<view.xMin || step>view.xMax || frame.crosses(Math.min(x,step),Math.max(x,step))) continue;
+      const value = field === 0 ? sample[1] : raw ? sample.value : sample.avg;
+      const ink = curveColor(line.color);
+      ctx.fillStyle = ink;
+      if (py(value)>=top && py(value)<=bottom) {
+        ctx.beginPath(); ctx.arc(px(step),py(value),3,0,2*Math.PI); ctx.fill();
+      }
+      if (y+17>bottom) break;
+      const label = numberText(step)+" · "+numberText(value);
+      const width = ctx.measureText(label).width+12;
+      const start = Math.max(left,at+width+7<=right ? at+7 : at-width-7);
+      ctx.fillStyle = surface;
+      ctx.fillRect(start,y,width,17);
+      ctx.fillStyle = ink;
+      ctx.fillRect(start,y,2,17);
+      ctx.fillText(label,start+6,y+12);
+      y+=18;
+    }
+    ctx.restore();
+  }
   function local(e) {
     const rect = base.getBoundingClientRect();
     const x = (e.clientX - rect.left) * box.clientWidth / rect.width;
@@ -1072,6 +1139,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     };
   }
   base.onpointerdown = e => {
+    if (linked) cursorLink.clear(receive);
     if (!onZoom || !frame || drag || e.button !== 0 || !e.isPrimary) return;
     pointer = null;
     if (animation) setZoom(zoom, false);
@@ -1108,7 +1176,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       overlay.restore();
       return;
     }
-    if (!compare) { pointer = null; return; }
+    if (!compare) { pointer = null; if (linked) cursorLink.clear(receive); return; }
     pointer = e;
     const pos = fromX(x);
     overlay.strokeStyle = getComputedStyle(box).getPropertyValue("--axis");
@@ -1135,6 +1203,10 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
       rows.set(line, row);
       if (!active || row.distance <= active.distance) active = row;
     }
+    if (linked) {
+      if (active) cursorLink.send(receive,axes.axis ?? "step",active.p.x,e.altKey);
+      else cursorLink.clear(receive);
+    }
     if (!active) { tooltip.hidden = true; return; }
     // At equal distance pick the top stroke, but list rows in legend order.
     showComparison(tooltip, box, point, series.map(line => rows.get(line)).filter(Boolean), active);
@@ -1152,6 +1224,7 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     if (drag?.pointerId === e.pointerId) redraw();
   };
   base.onpointerleave = () => {
+    if (linked) cursorLink.clear(receive);
     pointer = null;
     if (!drag) frame?.focus();
   };
@@ -1194,6 +1267,8 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false)
     watchPlot(false);
     discardCache();
     for (const toggle of gapButtons) toggle.remove();
+    cursorLink.targets.delete(receive);
+    if (linked) cursorLink.clear(receive);
     visibility.disconnect();
     observer.disconnect();
   }};

@@ -54,7 +54,7 @@ test("workspace and individual run navigation have distinct destinations", () =>
   const html=readFileSync(new URL("../src/runatlas/web/index.html",import.meta.url),"utf8");
   const rail=html.match(/<nav id="rail"[^>]*>([\s\S]*?)<\/nav>/)[1];
   const tabs=level=>Array.from(rail.matchAll(new RegExp('data-'+level+'-tab="(\\w+)"','g')),m=>m[1]);
-  assert.deepEqual(tabs("project"),["project","workspace","table","statistics"]);
+  assert.deepEqual(tabs("project"),["project","workspace","table","compare","statistics"]);
   assert.deepEqual(tabs("run"),["overview","charts","gpu","logs","files","media"]);
   assert.equal(rail.includes('id="project-overview"'),false);
   assert.match(rail,/aria-controls="about-dialog"/);

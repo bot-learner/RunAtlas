@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 from .system.provenance import capture, redact, sanitize
-from .delivery import Unavailable, outbox, transmit
+from .delivery import RateLimited, Unavailable, outbox, transmit
 from .connection import resolve
 from .storage import STATUSES, checked_panels, identifier
 
@@ -50,7 +50,9 @@ class Client:
         except HTTPError as e:
             with e:
                 message = e.read(2048).decode(errors="replace")[:500]
-            error = Unavailable if e.code in (408, 425, 429) or e.code >= 500 else RuntimeError
+            if e.code == 429:
+                raise RateLimited(f"HTTP 429: {message}", e.headers.get("Retry-After")) from e
+            error = Unavailable if e.code in (408, 425) or e.code >= 500 else RuntimeError
             raise error(f"HTTP {e.code}: {message}") from e
         except (URLError, TimeoutError, ConnectionError, HTTPException, json.JSONDecodeError) as e:
             raise Unavailable(f"Cannot reach RunAtlas at {self.url}: {e}") from e

@@ -16,10 +16,10 @@
 Python 包包含网页、服务端和训练 SDK。在你的 Python 环境中从 [PyPI](https://pypi.org/project/runatlas/) 安装即可，无需 Docker 或源码仓库。
 
 ```bash
-python -m pip install runatlas==0.9.0b2
+python -m pip install --upgrade runatlas
 ```
 
-如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.9.0b2-py3-none-any.whl`。
+如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.9.0-py3-none-any.whl`。
 
 ### 在本地使用
 
@@ -129,7 +129,7 @@ runatlas status
 no_proxy=127.0.0.1 python -m pip install --upgrade --no-index --find-links http://127.0.0.1:5093/sdk/ runatlas
 ```
 
-第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.9.0b2-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
+第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.9.0-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
 
 ### 2. 验证第一条曲线
 
@@ -176,7 +176,7 @@ RunAtlas 按**训练进程所在的机器**选择采集方式。用 Mac 打开�
 Windows PowerShell 用户可以从「快速上手」下载安装包，在下载目录执行以下命令。仅在自动查找失败时设置最后一行，路径需按实际安装位置调整。
 
 ```powershell
-python -m pip install --upgrade .\runatlas-0.9.0b2-py3-none-any.whl
+python -m pip install --upgrade .\runatlas-0.9.0-py3-none-any.whl
 runatlas login --url http://127.0.0.1:5093
 runatlas status
 $env:RUNATLAS_NVIDIA_SMI = 'C:\Windows\System32\nvidia-smi.exe'
@@ -439,7 +439,7 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 点击实验名后切换到[概览](../assets/overview.png)，可以查看作者、运行时间、主机、系统、Python、CPU 和 GPU 等信息。下方保留备注、配置和指标摘要。Runs 表格可以横向滚动比较实验。
 
 - **运行时长**从首次启动算到结束，包含中断时间。**累计跟踪时长**按 SDK 每次启动到结束的时间段求和，排除结束到下次续训之间的间隔，包含同一段运行中的等待。进程强制退出且未上报结束时，看板仍会视为运行中。
-- SDK 默认从发起调用的进程采集环境，包括用户名、主机名、Python 可执行文件路径及程序名。GPU 信息来自本机 `nvidia-smi`，按可见设备筛选，表示可见卡数。使用命令行包装其他程序时，Python 信息属于包装器进程。开发版还采集进程启动参数，过滤常见凭据，不读取完整环境变量列表。
+- SDK 默认从发起调用的进程采集环境，包括用户名、主机名、Python 可执行文件路径及程序名。GPU 信息来自本机 `nvidia-smi`，按可见设备筛选，表示可见卡数。使用命令行包装其他程序时，Python 信息属于包装器进程。SDK 还采集进程启动参数，过滤常见凭据，不读取完整环境变量列表。
 - 每次启动与续训在 Overview 的「代码与环境」中各留一份记录。Git 信息来自启动时工作目录所属的仓库，包含 Commit、分支及已跟踪文件是否修改。未跟踪文件、未提交的差异和仓库远程地址不会上传。存在本地改动时，仅凭 Commit 无法还原全部代码。旧实验不会倒推历史环境。
 - Python 包清单来自当前解释器的发行包元数据，可能包含用 Conda 安装的 Python 包。Conda 清单来自该解释器前缀下的 `conda-meta`。两者只记录名称、版本和可用的构建号。可用 `capture_dependencies=False`、`capture_command=False` 单独关闭。启用过滤仍应避免传入秘密，详见 [Python 示例](python-api.md#多种子实验横坐标和媒体)。
 - `run.log_checkpoint(path, step=...)` 记录本地位置，便于回到原训练机查找文件。看板不会读取该位置。
@@ -468,6 +468,14 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 - Files 统计所有成功上传的文件版本的原始字节数。由数据即时生成的下载文件不重复计入。训练目录中未上传的权重、视频等不计入看板占用。
 
 ## 看板操作
+
+建议将看板服务端和训练机的 SDK 一起升级到 0.9.0。网页功能由服务端提供。
+
+### 对比实验
+
+在项目左栏提供 **Compare**。搜索并勾选至少两个实验，先选基准。每行对应一个 Run，列是配置或指标。配置表高亮与第一行不同的值，勾选「只显示配置差异」可以隐藏相同列。摘要表按原始记录给出最终值（最大 Step）、最低值和最高值，缺失显示为 —。根据评价目标选择优化方向。这里不会按组或种子去重，多种子均值和区间请用 Statistics。
+
+CSV、Markdown、LaTeX 导出全部已选行和当前筛选后的配置列。大表只绘制可见行附近的数据，滚动加载其余行。浏览器仍会读取选中实验的指标序列，长实验建议按需勾选。
 
 ### 语言和主题
 
@@ -500,6 +508,8 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 
 ### 导出单张曲线图
 
+**Publication mode** 每次打开菜单默认关闭。悬停查看说明。开启后仅本次导出使用白底、衬线字体和色盲友好配色，省略图表标题与平滑注记。可设置 85 / 180 mm 栏宽、字号、线宽和图例位置。SVG 和 PDF 写入物理尺寸，位图按相应像素宽度生成。PDF 使用矢量曲线，含中文等非 ASCII 标签时，文字使用浏览器渲染的图层。以下是普通模式。
+
 点击图表右上角的[下载按钮](../assets/chart-export.png)，选择 PNG、SVG、PDF 或 JPG，浏览器会将文件保存到下载位置。工作区、单次实验、放大编辑视图和计算面板预览都支持导出。
 
 - 导出保留标题、完整实验名、图例、明暗主题、平滑方式、横轴和当前缩放范围。框选后若只查看某条曲线，文件里也只包含这一条。工具栏、鼠标提示和临时悬停高亮不会出现在文件中。
@@ -508,13 +518,15 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 
 ### 工作区
 
+可在搜索框右侧开启 **Sync**。默认关闭，按项目在当前浏览器中记忆。只有横轴相同的图表联动。虚线对应源图的采样位置，其他图表显示各自最接近的实际采样点及数值。超出数据范围或落在折叠区间时不显示该点。
+
 - 工作区默认显示所有实验，包括新导入的记录和两次刷新之间就结束的短任务。眼睛图标隐藏的实验会按项目保存在当前浏览器中，重新运行也保持隐藏。Filters 继续生效。单条实验的 Charts 只显示当前实验。
 - 「我的工作区」标题栏和图表搜索栏固定在黑色顶栏下方。向下浏览时仍可搜索图表、调整布局和还原已收起的面板。
 - 点击左侧眼睛图标叠加或隐藏曲线。点击实验名称旁的色点可选择 12 种[预设颜色](../assets/run-colors.png)或自定义颜色。该颜色用于这个实验在各张图表中的曲线，单独设置了颜色的曲线保留自己的配色。
 - 对比多个实验时，图例按面板宽度居中排列，最多显示两行。点击「+N」可查看全部曲线的完整名称和最新值，选中一条可单独设置平滑。收起的图例不影响曲线绘制或导出。鼠标移到图中可对比指定位置的数值。
 - 多个实验的曲线重叠时，开始时间越晚的实验显示在越上层。缺少开始时间时使用创建时间。置顶和列表排序不改变图层。悬停高亮会临时将对应曲线放到最上层，移开后恢复。导出图片沿用默认图层顺序。
 - 预设曲线颜色会随主题自动调整。浅色背景配较深的线，灰黑色背景配较浅的线。图例、色点和框选标记同步切换。自定义颜色在两种主题中保持相同的色值。旧版保存的色值如果与某个旧预设完全一致，按该预设处理。
-- [项目导航](../assets/project-tabs.png)显示 Project、Workspace、Runs 和 Statistics。点击 Project 或顶部项目名旁的立方体打开项目概览。点击某条实验名称后，左栏切换为[单条实验导航](../assets/run-path.png)，可在 Overview、Charts、GPU、Logs、Files、Media 之间切换。左上角路径显示项目、实验和当前页面。手机上项目导航在左上角菜单内，单条实验导航横排在顶栏下方。
+- [项目导航](../assets/project-tabs.png)显示 Project、Workspace、Runs、Compare 和 Statistics。点击 Project 或顶部项目名旁的立方体打开项目概览。点击某条实验名称后，左栏切换为[单条实验导航](../assets/run-path.png)，可在 Overview、Charts、GPU、Logs、Files、Media 之间切换。左上角路径显示项目、实验和当前页面。手机上项目导航在左上角菜单内，单条实验导航横排在顶栏下方。
 - 实验名旁的返回按钮写明目的地。从工作区、实验列表、项目概览或项目首页打开实验后，切换标签页或切换实验都保留最初的来源。直接打开分享链接时，默认返回当前项目的工作区。
 - 左侧 Runs 列表和实验表格都在名称右侧单列显示状态，备注保留在名称下方。蓝色表示运行中，绿色表示已完成，红色表示失败，灰色表示已停止。状态随看板刷新，也可按状态筛选。
 - 图表按指标名前缀自动分组，支持折叠、搜索、固定面板和调整列数。
@@ -596,9 +608,11 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 
 ### 单独调整曲线的平滑和颜色
 
+编辑器将曲线与坐标轴分为两个页签。在 **Curves → Line style** 中可设线宽、主线不透明度和原始线不透明度。未显示原始线时第三项不生效。单条曲线只覆盖已修改的属性。此处的 Reset 仅重置当前范围的线条样式，单线恢复跟随面板。**Axes** 的设置对本图所有曲线生效。
+
 1. 点击图表右上角的[放大并编辑图表](../assets/edit-panel.png)。左侧大图支持框选和复位，右侧调整当前图表，窄屏下设置区位于大图下方。拖动滑块或输入数字可[实时预览](../assets/weight-preview.png)，取消勾选「显示原始曲线」可隐藏浅色原始线。
 2. 单独修改某条线时，点击图例中的实验名称，或在「应用范围」中选对应的实验。可以设置该线的平滑算法与强度，也可以点旁边的色点，只改这条线的颜色。
-3. 修改立即生效并自动保存。点击右上角的 × 或按 Esc 关闭。「跟随图表」恢复该图的平滑设置，「跟随实验颜色」恢复实验配色。「恢复本图全部默认设置」会立即清除本图及其所有曲线的平滑、配色和坐标轴设置。
+3. 修改立即生效并自动保存。点击右上角的 × 或按 Esc 关闭。「跟随图表」恢复该图的平滑设置，「跟随实验颜色」恢复实验配色。「恢复本图全部默认设置」会立即清除本图及其所有曲线的平滑、配色、线条样式和坐标轴设置。
 
 Auto 会同时显示浅色原始曲线。相邻点的变化幅度超过典型变化幅度（采样绝对差的第 75 百分位）的 5 倍时，平滑线会直接跟随该点。噪声判断采用启发式规则，查看具体数值时请参考原始数据。需要固定权重时请选择 EMA。
 

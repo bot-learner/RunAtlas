@@ -20,6 +20,17 @@ class Unavailable(RuntimeError):
     """A network or transient HTTP failure, including a lost acknowledgement."""
 
 
+class RateLimited(Unavailable):
+    """The server asked us to pause before resending the same event."""
+
+    def __init__(self, message, retry_after):
+        super().__init__(message)
+        try:
+            self.delay = max(1, int(retry_after))
+        except (ValueError, TypeError):
+            self.delay = 1
+
+
 _queues = weakref.WeakValueDictionary()
 _lock = threading.Lock()
 
@@ -198,7 +209,16 @@ class Outbox:
                     kind, payload, event, stamp, _ = row
                     snapshot = self.root / identifier(event)
                     try:
-                        transmit(self.client, project, run, kind, json.loads(payload), event, stamp, snapshot)
+                        # The background worker already backs off. For an explicit sync,
+                        # retry a short burst limit without blocking live SDK writes.
+                        for attempt in range(4):
+                            try:
+                                transmit(self.client, project, run, kind, json.loads(payload), event, stamp, snapshot)
+                                break
+                            except RateLimited as exc:
+                                if automatic or attempt == 3 or exc.delay > 10:
+                                    raise
+                                time.sleep(exc.delay)
                     except Unavailable:
                         raise
                     except (RuntimeError, ValueError, OSError) as exc:

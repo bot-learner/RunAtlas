@@ -28,14 +28,14 @@
 
 ## 快速开始
 
-**0.9 预览版 2** 新增交互式离线 HTML 报告、自适应平滑、独立横轴与自动断轴，面板设置会自动保存。请在看板服务端和训练机上安装相同的预览版。安装稳定版可用 `python -m pip install runatlas`。
+**RunAtlas 0.9.0** 支持多种子统计、交互式离线 HTML 报告和自适应平滑。每张图可以独立设置横轴和断轴。
 
 **Python 3.10+ · 运行时零第三方依赖 · [MIT 许可证](LICENSE)**
 
 Python SDK 和看板服务端都只使用标准库。从 [PyPI 安装 RunAtlas](https://pypi.org/project/runatlas/) 时，无需调整训练环境中已有的依赖，也无需安装 Docker 或注册云账号。
 
 ```bash
-python -m pip install runatlas==0.9.0b2
+python -m pip install --upgrade runatlas
 runatlas serve --background
 ```
 
@@ -46,6 +46,8 @@ runatlas serve --background
 > 「用 `$runatlas` 每 10 步记录一次训练损失，每轮训练结束后记录验证集准确率。」
 
 ## 工作区能做什么
+
+用 [Compare](skills/runatlas/references/usage.md#对比实验) 对照实验配置和结果。开启 **Sync** 同步查看各图同一步的数值，调整线条样式后用 **Publication mode** 导出论文插图。
 
 | 想做什么 | 可以这样试 |
 | --- | --- |
@@ -78,7 +80,7 @@ with runatlas.init(project="vision-demo", name="Baseline") as run:
 技能文件包含在源码仓库和部署 ZIP 中。如果你通过 pip 安装了 RunAtlas，可以先下载源码获取技能。
 
 ```bash
-git clone --branch v0.9.0b2 https://github.com/bot-learner/RunAtlas.git
+git clone --branch v0.9.0 https://github.com/bot-learner/RunAtlas.git
 cd RunAtlas
 ```
 

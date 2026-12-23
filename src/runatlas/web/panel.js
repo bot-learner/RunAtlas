@@ -44,8 +44,13 @@ function effectiveSmoothing(panel, runId, points, relative = false, range, previ
     strength:adaptive.strength,original:adaptive.strength > 0};
 }
 
+// The empty scope holds panel defaults. A curve overrides only the sliders it changes.
+function strokeFor(panel,id) {
+  return {...panel?.strokes?.get(""),...panel?.strokes?.get(id)};
+}
+
 function panelDraft(panel) {
-  return {base:panel?.base ?? null, runs:new Map(panel?.runs), colors:new Map(panel?.colors), axes:{...panel?.axes}};
+  return {base:panel?.base ?? null, runs:new Map(panel?.runs), colors:new Map(panel?.colors), strokes:new Map(panel?.strokes), axes:{...panel?.axes}};
 }
 
 function loadPanels(entries) {
@@ -53,14 +58,14 @@ function loadPanels(entries) {
 }
 
 function customized(panel) {
-  return !!(panel.base || panel.runs.size || panel.colors.size || Object.keys(panel.axes).length);
+  return !!(panel.base || panel.runs.size || panel.colors.size || panel.strokes.size || Object.keys(panel.axes).length);
 }
 
 function storePanel(key, panel) {
   if (customized(panel)) state.panels.set(key, panel);
   else state.panels.delete(key);
   setPref("panels", Array.from(state.panels, ([name, settings]) =>
-    [name, {base:settings.base, runs:[...settings.runs], colors:[...settings.colors], axes:settings.axes}]));
+    [name, {base:settings.base, runs:[...settings.runs], colors:[...settings.colors], strokes:[...settings.strokes], axes:settings.axes}]));
 }
 
 function validRange(low, high) {
@@ -71,6 +76,26 @@ function validRange(low, high) {
 function editPanel(key, initialRun = "") {
   const dialog = $("panel-editor"), scope = $("panel-scope"), mode = $("panel-mode");
   const slider = $("panel-slider"), number = $("panel-number"), original = $("panel-original");
+  const tabs = [$("curves-tab"), $("axes-tab")];
+  function showTab(active) {
+    for (const tab of tabs) {
+      tab.setAttribute("aria-selected", String(tab === active));
+      tab.tabIndex = tab === active ? 0 : -1;
+      $(tab.getAttribute("aria-controls")).hidden = tab !== active;
+    }
+  }
+  for (const tab of tabs) {
+    tab.onclick = () => showTab(tab);
+    tab.onkeydown = event => {
+      if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[1] : tabs.find(t => t !== tab);
+      showTab(next);
+      next.focus();
+    };
+  }
+  showTab(tabs[0]);
+  dialog.querySelector(".editor-help").open = false;
   const currentPanel = state.panels.get(key);
   const panels = state.panels;
   const draft = panelDraft(currentPanel);
@@ -80,6 +105,16 @@ function editPanel(key, initialRun = "") {
   // Keep the reading delay independent of animation settings. CSS holds the
   // help open while the picker owns the pointer, even outside the label.
   const breakField = $("break-field");
+  const breakTip = $("break-help");
+  function positionBreakHelp() {
+    if (breakTip.offsetWidth) positionAxisTip(modeBreak,breakTip,modeBreak);
+  }
+  // CSS reveals the help on delayed hover and keyboard or pointer opening.
+  const helpObserver = new ResizeObserver(positionBreakHelp);
+  helpObserver.observe(breakTip);
+  dialog.addEventListener("scroll",positionBreakHelp);
+  window.addEventListener("resize",positionBreakHelp);
+  modeBreak.onpointerdown = modeBreak.onkeydown = () => requestAnimationFrame(positionBreakHelp);
   let helpTimer;
   function clearBreakHelp() {
     clearTimeout(helpTimer);
@@ -146,7 +181,7 @@ function editPanel(key, initialRun = "") {
     const note = $("axis-note");
     note.replaceChildren();
     if (custom) note.append(axisWarning(axis.value));
-    if (axis.value === "relative") note.append(el("p","axis-note",tr("relativeHelp")));
+    if (axis.value === "relative") note.append(el("p","axis-note",tr("relativeSummary")));
     $("axis-error").hidden = xOK && yOK;
     invalidAxes = !xOK || !yOK || !gapOK;
     if (invalidAxes) {
@@ -217,13 +252,44 @@ function editPanel(key, initialRun = "") {
       if (panel?.updateSeries(axisPreview)) return;
       panel?.dispose();
       panel = card(key, {preview:draft, axisPreview, chooseRun(id) {
+        showTab(tabs[0]);
         scope.value = id;
         sync();
       }});
       $("panel-preview").replaceChildren(panel.root);
     });
   }
+  const strokeInputs = dialog.querySelectorAll("input[data-stroke]");
+  function syncStroke() {
+    const pref = active();
+    const style = {width:2,opacity:100,rawOpacity:20,...strokeFor(draft,scope.value)};
+    for (const input of strokeInputs) {
+      const field = input.dataset.stroke;
+      input.disabled = field === "rawOpacity" && (pref.mode === "raw" || !pref.original);
+      input.value = style[field];
+      const fraction = (input.valueAsNumber - input.min) / (input.max - input.min);
+      input.style.setProperty("--fill", (fraction * 100) + "%");
+      const text = input.value + (field === "width" ? " px" : "%");
+      input.nextElementSibling.value = text;
+      input.setAttribute("aria-valuetext",text);
+    }
+    $("stroke-reset").disabled = !draft.strokes.has(scope.value);
+    $("stroke-reset").title = tr(scope.value ? "strokeFollow" : "strokeDefaults");
+  }
+  for (const input of strokeInputs) input.oninput = () => {
+    draft.strokes.set(scope.value,{...draft.strokes.get(scope.value),[input.dataset.stroke]:input.valueAsNumber});
+    syncStroke();
+    commit();
+    $("panel-reset").disabled = false;
+    preview();
+  };
+  $("stroke-reset").onclick = () => {
+    draft.strokes.delete(scope.value);
+    commit();
+    sync();
+  };
   function sync() {
+    syncStroke();
     const pref = active();
     const spec = smoothingModes[pref.mode];
     const single = Boolean(scope.value);
@@ -280,6 +346,7 @@ function editPanel(key, initialRun = "") {
     draft.base = null;
     draft.runs.clear();
     draft.colors.clear();
+    draft.strokes.clear();
     axis.value = "step";
     modeBreak.value = "auto";
     start.value = end.value = "";
@@ -291,6 +358,9 @@ function editPanel(key, initialRun = "") {
   dialog.onclose = () => {
     redrawPanel();
     clearBreakHelp();
+    helpObserver.disconnect();
+    dialog.removeEventListener("scroll",positionBreakHelp);
+    window.removeEventListener("resize",positionBreakHelp);
     revision++;
     cancelAnimationFrame(frame);
     panel?.dispose();

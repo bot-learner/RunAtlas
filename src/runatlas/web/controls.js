@@ -353,6 +353,14 @@ function showChartMenu(anchor, menu, items) {
   };
   menu.showPopover({source:anchor});
   anchor.setAttribute("aria-expanded","true");
+  positionChartMenu(anchor,menu);
+  items[0].focus({preventScroll:true});
+  document.addEventListener("scroll",close,true);
+  window.addEventListener("resize",close);
+}
+
+function positionChartMenu(anchor,menu) {
+  menu.style.maxHeight = "";
   const rect = anchor.getBoundingClientRect();
   const left = Math.min(rect.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8);
   const below = innerHeight - rect.bottom - 13, above = rect.top - 13;
@@ -361,13 +369,11 @@ function showChartMenu(anchor, menu, items) {
   const top = up ? rect.top-menu.offsetHeight-5 : rect.bottom+5;
   menu.style.left = Math.max(8,left)+"px";
   menu.style.top = Math.max(8,top)+"px";
-  items[0].focus({preventScroll:true});
-  document.addEventListener("scroll",close,true);
-  window.addEventListener("resize",close);
 }
 
 function bindMenuKeys(menu, items, anchor) {
   menu.onkeydown = e => {
+    if (menu.classList.contains("chart-download") && (e.key === "Tab" || e.target.tagName === "SELECT")) return;
     const index = items.indexOf(document.activeElement);
     if (["ArrowDown","ArrowUp","Home","End"].includes(e.key)) {
       e.preventDefault();

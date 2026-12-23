@@ -1,4 +1,4 @@
 interface:
   display_name: "RunAtlas"
-  short_description: "把 RunAtlas 接入 Python 训练脚本，记录指标、日志和实验文件"
-  default_prompt: "使用 $runatlas 给我的训练脚本添加指标记录和断点续训支持。"
+  short_description: "规划 RunAtlas 实验分组、接入训练、验证上报并比较结果"
+  default_prompt: "使用 $runatlas 为我的实验选择项目和分组，规划指标并检查训练上报。"
