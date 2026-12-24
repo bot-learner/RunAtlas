@@ -7,6 +7,7 @@ import sqlite3
 import threading
 import time
 import uuid
+import zlib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -496,7 +497,11 @@ class Store:
                     raise ValueError("Unknown GPU metric")
                 if any(type(n) not in (int, float) or not math.isfinite(n) for n in metrics.values()):
                     raise ValueError("Expected finite numeric GPU metrics")
-            rows.append((run, stamp, json.dumps(devices, separators=(",", ":"))))
+            text = json.dumps(devices, separators=(",", ":"))
+            encoded = text.encode("utf-8")
+            compressed = zlib.compress(encoded, level=3)
+            # Existing data is SQLite TEXT. New samples use BLOB when smaller.
+            rows.append((run, stamp, compressed if len(compressed) < len(encoded) else text))
         with self.connection(project) as conn:
             conn.execute("BEGIN IMMEDIATE")
             if delivered(conn, run, event, "gpu"):
@@ -521,7 +526,7 @@ class Store:
             raise ValueError("Unknown GPU metric")
 
         def readings(record):
-            devices = json.loads(record)
+            devices = json.loads(zlib.decompress(record) if isinstance(record, bytes) else record)
             # Keep timestamps and device IDs even when all sensors are hidden,
             # so incremental polling can advance past this sample.
             if excluded:

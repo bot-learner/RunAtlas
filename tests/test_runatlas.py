@@ -340,6 +340,30 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(rows[0][1]["0"]["memory_used_pct"], 25)
             self.assertNotIn("fan_pct", rows[0][1]["0"])
 
+    def test_gpu_storage_keeps_legacy_samples_and_compresses_new_samples(self):
+        legacy = {"0": {"temperature_c": 50}}
+        devices = {str(index): {"temperature_c": 60 + index, "power_w": 125.5}
+                   for index in range(8)}
+        compact_legacy = json.dumps(legacy)
+        with self.create(capture_environment=False, console=False) as run:
+            with self.store.connection("robot") as conn:
+                conn.execute("INSERT INTO gpu_samples VALUES(?,?,?)", (run.id, 100, compact_legacy))
+            self.client.request("POST", run.path + "/gpu", {"samples": [[105, devices]]})
+            self.client.request("POST", run.path + "/gpu", {"samples": [[105, legacy]]})
+            self.assertEqual(self.client.request("GET", run.path + "/gpu")["samples"],
+                             [[100, legacy], [105, devices]])
+            self.assertEqual(self.client.request("GET", run.path + "/gpu?after=100")["samples"],
+                             [[105, devices]])
+            with self.store.connection("robot") as conn:
+                old, new = conn.execute("SELECT typeof(devices), length(devices) FROM gpu_samples "
+                                        "WHERE run=? ORDER BY timestamp", (run.id,)).fetchall()
+            self.assertEqual(tuple(old), ("text", len(compact_legacy)))
+            self.assertEqual(new[0], "blob")
+            self.assertLess(new[1], len(json.dumps(devices, separators=(",", ":"))))
+            report = self.client.request("GET", "/api/projects/robot/storage")
+            self.assertEqual(report["runs"][0]["metrics"],
+                             2 * (len(run.id) + 8) + len(compact_legacy) + new[1])
+
     def test_hidden_chart_queries_preserve_original_data_and_gpu_cursor(self):
         with self.create(capture_environment=False) as run:
             req = self.client.request

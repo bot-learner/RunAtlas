@@ -74,7 +74,7 @@ def storage_report(store, project):
                 "SELECT run,sum(length(CAST(run||metric AS BLOB))+16) FROM points GROUP BY run"):
             runs[run]["metrics"] = size
         for run, size in conn.execute(
-                "SELECT run,sum(length(CAST(run||devices AS BLOB))+8) FROM gpu_samples GROUP BY run"):
+                "SELECT run,sum(length(CAST(run AS BLOB))+length(CAST(devices AS BLOB))+8) FROM gpu_samples GROUP BY run"):
             runs[run]["metrics"] += size
         for run, size in conn.execute(
                 "SELECT run,sum(length(CAST(run||stream||message AS BLOB))+16) FROM console GROUP BY run"):
