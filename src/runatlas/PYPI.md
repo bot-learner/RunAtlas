@@ -27,6 +27,12 @@ Open [the local dashboard](http://127.0.0.1:5093) to explore the simulated run.
 By default, RunAtlas stores your experiments in `./runatlas_data/` where you
 started the server. Use `runatlas serve --help` to choose a port or data directory.
 
+## Install the Codex skill
+
+Run `runatlas skill install` from your project directory, or add `--global`
+to install it for all your projects. Open a new Codex session and mention
+`$runatlas` to use the experiment management instructions and Python API reference.
+
 ## Track a training run
 
 With the dashboard running, try this example in Python. Replace the sample

@@ -36,6 +36,14 @@ def main():
     auto.add_argument("mode", choices=["enable", "disable", "status"])
     auto.add_argument("-p", "--port", type=int)
     auto.add_argument("--data-dir", help="Experiment directory to use on startup")
+    skill = commands.add_parser("skill", help="Install the bundled RunAtlas skill for Codex")
+    skill_commands = skill.add_subparsers(dest="skill_action", required=True)
+    install = skill_commands.add_parser("install", help="Install the skill in the current project")
+    scope = install.add_mutually_exclusive_group()
+    scope.add_argument("--global", dest="global_scope", action="store_true",
+                       help="Install for all projects of the current user")
+    scope.add_argument("--project-dir", type=Path, help="Install in an existing project directory")
+    install.add_argument("--force", action="store_true", help="Replace a different installed copy")
     replay = commands.add_parser("sync", help="Send cached SDK requests, including offline runs")
     replay.add_argument("--url", help="Dashboard URL used when recording")
     run = commands.add_parser("run", help="Capture a local command's stdout and stderr")
@@ -79,6 +87,9 @@ def main():
         elif args.action == "autostart":
             from .system.autostart import configure
             configure(args)
+        elif args.action == "skill":
+            from .skill import install
+            install(args)
         elif args.action == "sync":
             print(f"Synced {sync(url=args.url)} cached request(s)")
         elif args.action == "run":

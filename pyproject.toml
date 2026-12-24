@@ -20,14 +20,15 @@ runatlas = "runatlas.__main__:main"
 
 [tool.setuptools]
 include-package-data = false
+packages = ["runatlas", "runatlas.system", "runatlas.system.gpu", "runatlas._skill_data"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["runatlas", "runatlas.*"]
-namespaces = false
+[tool.setuptools.package-dir]
+"" = "src"
+"runatlas._skill_data" = "skills/runatlas"
 
 [tool.setuptools.package-data]
 runatlas = ["PYPI.md", "web/*.html", "web/*.js", "web/*.css", "web/*.svg"]
+"runatlas._skill_data" = ["SKILL.md", "agents/*.yaml", "references/*.md", "scripts/*.py"]
 
 [tool.setuptools.dynamic]
 version = {attr = "runatlas.__version__"}

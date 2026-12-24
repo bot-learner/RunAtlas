@@ -77,33 +77,19 @@ Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the 
 
 ## Install the AI skill (optional)
 
-The skill is included in the source repository and deployment ZIP. If you installed RunAtlas with pip, get the skill files first.
+The Python package includes the Skill instructions, reference docs and helper scripts.
 
 ```bash
-git clone --branch v0.9.0 https://github.com/bot-learner/RunAtlas.git
-cd RunAtlas
+# Run from the project or subfolder where you want the skill available.
+runatlas skill install
+
+# Or make the skill available in all projects for the current user.
+runatlas skill install --global
 ```
 
-From the repository root or the extracted deployment folder, choose one [Codex skill location](https://developers.openai.com/codex/skills/).
+Use `--project-dir PATH` to install into a specific existing directory. The installer prints the destination under `.agents/skills/runatlas/` and preserves an existing copy unless you pass `--force`. It works offline.
 
-### Global installation
-
-Make the skill available in all projects for your user account.
-
-```bash
-mkdir -p "$HOME/.agents/skills"
-cp -R skills/runatlas "$HOME/.agents/skills/"
-```
-
-### Folder-local installation
-
-Set `target` to a repository or a specific subfolder. Codex can use the skill when working in that folder or its descendants.
-
-```bash
-target="$HOME/projects/my-training-project"
-mkdir -p "$target/.agents/skills"
-cp -R skills/runatlas "$target/.agents/skills/"
-```
+If your installed version lacks `runatlas skill`, install a newer build or copy `skills/runatlas` from the matching source or deployment ZIP into the desired `.agents/skills/` directory.
 
 Start a new Codex session and mention `$runatlas` in your request.
 

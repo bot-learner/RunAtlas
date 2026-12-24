@@ -107,6 +107,22 @@ class OnboardingTests(unittest.TestCase):
             self.assertIn("online connection",self.cli("demo",code=1))
         self.assertEqual(json.loads(self.path.read_text())["token"],"old")
 
+    def test_skill_install_preserves_local_changes(self):
+        command = ("skill", "install", "--project-dir", str(self.root))
+        skill = self.root / ".agents" / "skills" / "runatlas"
+        self.assertIn(str(skill), self.cli(*command))
+        cache = skill / "scripts" / "__pycache__"
+        cache.mkdir()
+        (cache / "_common.pyc").write_bytes(b"cache")
+        self.assertIn("already installed", self.cli(*command))
+        markdown = skill / "SKILL.md"
+        original = markdown.read_bytes()
+        markdown.write_bytes(original + b"\nLocal edit\n")
+        self.assertIn("--force", self.cli(*command, code=1))
+        self.assertTrue(markdown.read_bytes().endswith(b"Local edit\n"))
+        self.cli(*command, "--force")
+        self.assertEqual(markdown.read_bytes(), original)
+
     def test_public_wheel_has_only_package_assets(self):
         url = self.server("not-to-ship")
         opener = build_opener(ProxyHandler({}))
@@ -120,6 +136,10 @@ class OnboardingTests(unittest.TestCase):
             self.assertIn("runatlas/onboarding.py",wheel.namelist())
             self.assertIn("runatlas/service.py",wheel.namelist())
             self.assertIn("runatlas/access.py",wheel.namelist())
+            self.assertIn("runatlas/skill.py", wheel.namelist())
+            for asset in ("SKILL.md", "references/python-api.md", "scripts/verify_run.py"):
+                self.assertIn(f"runatlas/_skill_data/{asset}", wheel.namelist())
+            self.assertFalse(any(path.startswith("runatlas/_skill_data/assets/") for path in wheel.namelist()))
             for module in ("__init__", "platform", "autostart", "cpu", "memory", "gpu/__init__", "gpu/nvidia", "gpu/fallback"):
                 self.assertIn(f"runatlas/system/{module}.py", wheel.namelist())
             info = f"runatlas-{__version__}.dist-info/"

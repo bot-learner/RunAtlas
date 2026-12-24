@@ -77,33 +77,19 @@ with runatlas.init(project="vision-demo", name="Baseline") as run:
 
 ## 安装 AI 技能（可选）
 
-技能文件包含在源码仓库和部署 ZIP 中。如果你通过 pip 安装了 RunAtlas，可以先下载源码获取技能。
+Python 安装包内附技能说明、参考文档和检查脚本。
 
 ```bash
-git clone --branch v0.9.0 https://github.com/bot-learner/RunAtlas.git
-cd RunAtlas
+# 在项目根目录或要启用技能的子目录运行
+runatlas skill install
+
+# 或安装到当前用户，供所有项目使用
+runatlas skill install --global
 ```
 
-在仓库根目录或解压后的部署目录中，按需选择一种 [Codex 技能安装位置](https://developers.openai.com/codex/skills/)。
+也可以用 `--project-dir PATH` 指定一个已有目录。安装命令支持离线使用，会打印 `.agents/skills/runatlas/` 的实际路径。默认保留已有版本，需要替换时加 `--force`。
 
-### 全局安装
-
-当前用户的所有项目都可以使用这个技能。
-
-```bash
-mkdir -p "$HOME/.agents/skills"
-cp -R skills/runatlas "$HOME/.agents/skills/"
-```
-
-### 指定文件夹局部安装
-
-把 `target` 改成你的项目根目录或某个子目录。Codex 在该目录及其下级目录中工作时可以使用这个技能。
-
-```bash
-target="$HOME/projects/my-training-project"
-mkdir -p "$target/.agents/skills"
-cp -R skills/runatlas "$target/.agents/skills/"
-```
+如果当前版本还没有 `runatlas skill`，可以安装更新的构建包，或从对应版本的源码、部署 ZIP 中把 `skills/runatlas` 复制到目标的 `.agents/skills/` 目录。
 
 打开新的 Codex 会话，在请求中提到 `$runatlas` 即可。
 

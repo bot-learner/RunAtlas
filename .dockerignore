@@ -10,3 +10,7 @@ src/runatlas/build_bundle.py
 !src/runatlas/web/*.css
 !src/runatlas/web/*.html
 !src/runatlas/web/*.svg
+!skills/runatlas/SKILL.md
+!skills/runatlas/agents/*.yaml
+!skills/runatlas/references/*.md
+!skills/runatlas/scripts/*.py
