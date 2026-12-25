@@ -212,6 +212,24 @@ test("adaptive weights follow each curve's visible step density and direction ch
   assert.equal(ui.effectiveSmoothing(manual,"a",points,false,{xMin:1700,xMax:1709}).strength,90);
 });
 
+test("Auto strength adjusts the cached estimate once and preserves legacy defaults",()=>{
+  const points = Array.from({length:500},(_,i)=>[i,i%2]);
+  const panel = ui.panelDraft({base:{mode:"auto",strength:0,original:true}});
+  const initial = ui.effectiveSmoothing(panel,"a",points);
+  assert.equal(initial.strength,85);
+  const weights = [1,25,50,75,100].map(strength=>{
+    panel.base.strength = strength;
+    return ui.effectiveSmoothing(panel,"a",points,false,{},initial.adaptive,true).strength;
+  });
+  assert.deepEqual(weights,[53,72,85,92,96]);
+  assert.equal(initial.adaptive.strength,85);
+  assert.equal(ui.effectiveSmoothing(panel,"a",points.slice(0,19)).mode,"raw");
+  assert.equal(ui.effectiveSmoothing(panel,"a",points.map(([i])=>[i,i])).mode,"raw");
+  panel.runs.set("a",{...ui.defaultsFor(),strength:25});
+  assert.equal(ui.effectiveSmoothing(panel,"a",points).strength,72);
+  assert.equal(ui.effectiveSmoothing(panel,"b",points).strength,96);
+});
+
 test("adaptive EMA protects sharp jumps and their return without changing manual EMA",()=>{
   const points = Array.from({length:500},(_,i)=>[i,(i%2)+(i===150 || i>=250 ? 100 : 0)]);
   const {strength,jump}=ui.adaptiveEMA(points,false);

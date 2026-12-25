@@ -514,7 +514,12 @@ const messages = {
   emaWeight: ["EMA weight","EMA 权重","EMA 權重","EMA の重み"],
   windowSize: ["Window · points","窗口大小（点数）","視窗大小（點數）","窓幅（点数）"],
   sigma: ["Sigma · steps","标准差（步数）","標準差（步數）","標準偏差（ステップ）"],
-  autoHelp: ["Auto adjusts EMA per curve using visible points and noise. Zoom in for detail. Smooth trends and fewer than 20 points stay raw. Sharp jumps are preserved.", "自动根据每条曲线的可见点数和噪声调整 EMA。放大后重新计算，平稳趋势或不足 20 个点时显示原值，保留明显突变。","自動依每條曲線的可見點數與雜訊調整 EMA。放大後重新計算，平穩趨勢或不足 20 點時顯示原值，保留明顯突變。","曲線ごとに表示点数とノイズから EMA を調整します。拡大時は再計算し、滑らかな曲線や 20 点未満では元の値を表示します。急な変化は保持します。"],
+  autoHelp: [
+    "Auto adjusts EMA for each curve using visible points and noise. Strength defaults to 50. Increase it for smoother lines. Zooming recalculates the weight. Smooth trends and fewer than 20 points stay raw. Sharp jumps are preserved.",
+    "自动模式根据每条曲线的可见点数和噪声调整 EMA。强度默认 50，数值越大越平滑。缩放后重新计算。趋势平稳或不足 20 个点时显示原值，保留明显突变。",
+    "自動模式依每條曲線的可見點數與雜訊調整 EMA。強度預設 50，數值越大越平滑。縮放後重新計算。趨勢平穩或不足 20 點時顯示原值，保留明顯突變。",
+    "曲線ごとに表示点数とノイズから EMA を調整します。強さの初期値は 50 で、値が大きいほど滑らかになります。拡大・縮小時に再計算します。滑らかな曲線や 20 点未満では元の値を表示します。急な変化は保持します。"
+  ],
   autoDetails: ["{count} visible points · Noise {level} · EMA weight {weight}","可见 {count} 点 · 噪声 {level} · EMA 权重 {weight}","可見 {count} 點 · 雜訊 {level} · EMA 權重 {weight}","表示 {count} 点 · ノイズ {level} · EMA 重み {weight}"],
   noiseLow: ["Low","低","低","低"],
   noiseMedium: ["Medium","中","中","中"],

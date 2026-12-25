@@ -3,7 +3,7 @@
 // EMA weights are stored as whole percentages to match the workspace slider.
 const smoothingModes = {
   raw: {},
-  auto: {},
+  auto: {min:1, max:100, initial:50, unit:"strength"},
   twema: {min:0, max:100, initial:90, unit:"weight"},
   ema: {min:0, max:99, initial:90, unit:"weight"},
   mean: {min:1, max:200, initial:20, unit:"windowSize"},
@@ -22,7 +22,7 @@ function weighted(mode) {
 }
 
 function smoothingLabel({mode, strength, automatic}) {
-  if (mode === "auto") return tr("auto");
+  if (mode === "auto") return tr("auto") + " " + autoLevel(strength);
   if (automatic) return tr("auto") + " · " + smoothingLabel({mode,strength});
   if (mode === "raw") return tr("raw");
   const name = {twema:"TWEMA", ema:"EMA", mean:tr("shortMean"), gaussian:tr("gaussian") + " σ"}[mode];
@@ -33,6 +33,11 @@ function defaultsFor(mode = "auto") {
   return {mode, strength:smoothingModes[mode].initial ?? 0, original:true};
 }
 
+function autoLevel(value) {
+  // Older Auto settings stored zero because they had no strength control.
+  return value >= 1 && value <= 100 ? value : smoothingModes.auto.initial;
+}
+
 function effectiveSmoothing(panel, runId, points, relative = false, range, previous, unchanged = false) {
   const pref = panel?.runs.get(runId) ?? panel?.base ?? defaultsFor();
   if (pref.mode !== "auto") return {...pref,original:pref.mode !== "raw" && pref.original};
@@ -40,8 +45,13 @@ function effectiveSmoothing(panel, runId, points, relative = false, range, previ
   const cached = unchanged && previous && previous.low === (bounds.xMin ?? -Infinity) &&
     previous.high === (bounds.xMax ?? Infinity);
   const adaptive = cached ? previous : adaptiveEMA(points,relative,bounds,previous);
-  return {mode:adaptive.strength ? "ema" : "raw", automatic:true, adaptive,
-    strength:adaptive.strength,original:adaptive.strength > 0};
+  // Scale the EMA decay time after reading the cached estimate. Each 25
+  // slider units doubles the time, without changing the noise or jump tests.
+  const level = autoLevel(pref.strength);
+  const decay = 2 ** ((smoothingModes.auto.initial - level) / 25);
+  const strength = Math.min(99, Math.round(100 * adaptive.weight ** decay));
+  return {mode:strength ? "ema" : "raw", automatic:true, adaptive,
+    strength,original:strength > 0};
 }
 
 // The empty scope holds panel defaults. A curve overrides only the sliders it changes.
@@ -260,6 +270,10 @@ function editPanel(key, initialRun = "") {
     });
   }
   const strokeInputs = dialog.querySelectorAll("input[data-stroke]");
+  function fillSlider(input) {
+    const fraction = (input.valueAsNumber - input.min) / (input.max - input.min);
+    input.style.setProperty("--fill", (fraction * 100) + "%");
+  }
   function syncStroke() {
     const pref = active();
     const style = {width:2,opacity:100,rawOpacity:20,...strokeFor(draft,scope.value)};
@@ -267,8 +281,7 @@ function editPanel(key, initialRun = "") {
       const field = input.dataset.stroke;
       input.disabled = field === "rawOpacity" && (pref.mode === "raw" || !pref.original);
       input.value = style[field];
-      const fraction = (input.valueAsNumber - input.min) / (input.max - input.min);
-      input.style.setProperty("--fill", (fraction * 100) + "%");
+      fillSlider(input);
       const text = input.value + (field === "width" ? " px" : "%");
       input.nextElementSibling.value = text;
       input.setAttribute("aria-valuetext",text);
@@ -299,8 +312,9 @@ function editPanel(key, initialRun = "") {
     if (mode.options[0].value === "inherit") mode.remove(0);
     if (single) mode.add(new Option(tr("usePanel") + " · " + smoothingLabel(inherited()),"inherit"),0);
     mode.value = custom()?.mode ?? (single ? "inherit" : pref.mode);
-    const raw = pref.mode === "raw" || pref.mode === "auto";
-    $("panel-strength").hidden = $("panel-original-label").hidden = raw;
+    const raw = pref.mode === "raw";
+    $("panel-strength").hidden = raw;
+    $("panel-original-label").hidden = raw || pref.mode === "auto";
     number.disabled = raw;
     if (!raw) {
       const scale = weighted(pref.mode) ? 100 : 1;
@@ -309,8 +323,10 @@ function editPanel(key, initialRun = "") {
         control.min = spec.min / scale;
         control.max = spec.max / scale;
         control.step = 1 / scale;
-        control.value = (pref.strength / scale).toFixed(scale === 100 ? 2 : 0);
+        const value = pref.mode === "auto" ? autoLevel(pref.strength) : pref.strength;
+        control.value = (value / scale).toFixed(scale === 100 ? 2 : 0);
       }
+      fillSlider(slider);
       original.checked = pref.original;
     }
     $("panel-help").textContent = tr(pref.mode + "Help");
@@ -329,6 +345,7 @@ function editPanel(key, initialRun = "") {
       mode.value = pref.mode;
       if (input === number) slider.value = number.value;
       else number.value = input.valueAsNumber.toFixed(weighted(pref.mode) ? 2 : 0);
+      fillSlider(slider);
       $("panel-reset").disabled = false;
       preview();
     } else sync();
