@@ -1,4 +1,4 @@
-import {examples} from "./datasets.js";
+import {examples} from "./datasets.js?v=1d37b6c008f1";
 
 // Derive every sample from its step so reloads, exports and log lines agree.
 function sampleNoise(step, seed) {

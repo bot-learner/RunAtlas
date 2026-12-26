@@ -1,5 +1,5 @@
-import {createDemoAPI} from "./mock-api.js";
-import {examples as gallery, seedStudy} from "./datasets.js";
+import {createDemoAPI} from "./mock-api.js?v=1d37b6c008f1";
+import {examples as gallery, seedStudy} from "./datasets.js?v=1d37b6c008f1";
 
 const examples = demoStorage.statistics ? [seedStudy] : gallery;
 const home = "#/" + examples[0].id + (demoStorage.statistics ? "/statistics" : "/workspace");
@@ -60,6 +60,7 @@ Object.assign(messages, {
   ],
   expiresAt: ["This tab only", "仅限当前标签页", "僅限此分頁", "このタブ内のみ"],
   fileLimit: ["Sample files", "示例文件", "範例檔案", "サンプルファイル"],
+  projectLogPath: ["Project log database · simulated path", "项目日志数据库 · 模拟路径", "專案日誌資料庫 · 模擬路徑", "プロジェクトのログデータベース · サンプルパス"],
   dbNote: ["Estimated from simulated data.", "根据模拟数据估算。", "根據模擬資料估算。", "模擬データからの推定値です。"],
   uploadNote: ["", "", "", ""],
   firstHelp: ["Choose a sample project to explore simulated runs.", "选择一个示例项目体验模拟训练。", "請選擇範例專案體驗模擬訓練。", "サンプルプロジェクトを選び、模擬実験を体験できます。"]
@@ -170,5 +171,5 @@ globalThis.runatlasDemo = {
   get title() { return tr("pageTitle"); }
 };
 const script = document.createElement("script");
-script.src = new URL("./app.js",import.meta.url);
+script.src = new URL("./app.js?v=1d37b6c008f1",import.meta.url);
 document.head.append(script);
