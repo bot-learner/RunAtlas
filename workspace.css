@@ -43,6 +43,11 @@ select:focus-visible {outline:2px solid var(--blue);outline-offset:1px}
   select option:hover {background:var(--control-hover)}
   select option:focus-visible {outline:1px solid var(--blue);outline-offset:-1px}
   select option::checkmark {order:1;margin-left:auto;color:var(--blue)}
+  #panel-scope option:not(:first-child)::before {
+    content:"";flex:none;width:10px;height:10px;border-radius:50%;
+    background:var(--curve-light);box-shadow:inset 0 0 0 1px #80808040
+  }
+  :root[data-theme="dark"] #panel-scope option:not(:first-child)::before {background:var(--curve-dark)}
   select option:disabled {opacity:.5;cursor:default}
   @media (prefers-reduced-motion:no-preference) {
     select:open::picker(select) {animation:zoom-in .12s ease-out}

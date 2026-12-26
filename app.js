@@ -562,7 +562,7 @@ function seriesFor(key, panel, previous, range) {
     const sameLine = old?.id === run.id;
     const unchanged = sameLine && old.points === points && old.samples.length === points.length &&
       old.relative === relative;
-    const opts = effectiveSmoothing(panel,run.id,points,relative,range,sameLine ? old.adaptive : null,unchanged);
+    const opts = effectiveSmoothing(panel,run.id,points,relative,range,sameLine ? old.adaptive : null,unchanged,key);
     const reuse = unchanged && old.mode === opts.mode && old.strength === opts.strength &&
       old.adaptive?.jump === opts.adaptive?.jump;
     const samples = reuse ? old.samples : traceData(points,opts.mode,opts.strength,relative,opts.adaptive?.jump);
@@ -589,7 +589,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   const left = el("div","row card-actions"), right = el("div","row card-actions");
   const calc = state.calculations.get(key);
   head.append(left,el("h3", "", panelName(key)),right);
-  if (!preview) right.append(button(tr("removePanel"),"icon hide-panel",()=>hidePanel(key,root),"trash"));
+  if (!preview && !state.focus) right.append(button(tr("removePanel"),"icon hide-panel",()=>hidePanel(key,root),"trash"));
   if (calc && !preview) {
     root.classList.add("computed");
     const fx = button(tr("editFormula"),"icon formula-button",()=>editCalculation(key));
@@ -603,6 +603,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     if (range) state.zoom.set(key, range);
     else state.zoom.delete(key);
     zoomEvents.dispatchEvent(new CustomEvent(key, {detail:range}));
+    if (affectsCalculations(key)) render({refreshData:true});
   };
   const reset = button(tr("resetZoom"), "icon reset-zoom", () => zoom(null), "reset");
   right.append(reset);
@@ -1079,10 +1080,12 @@ async function loadWithProgress(paths,generation,key,filter) {
   const delay = setTimeout(draw,150);
   try {
     return await readSeries(paths,generation,filter,async (response,i) => {
-      const length = Number(response.headers.get("Content-Length"));
+      // Fetch exposes decompressed chunks, but Content-Length counts wire bytes.
+      const length = Number(response.headers.has("Content-Encoding")
+        ? response.headers.get("X-RunAtlas-Decoded-Length") : response.headers.get("Content-Length"));
       let received = 0;
       let data = response;
-      if (length && !response.headers.has("Content-Encoding") && response.body && window.TransformStream) {
+      if (length && response.body && window.TransformStream) {
         const stream = response.body.pipeThrough(new TransformStream({transform(chunk,controller) {
           received += chunk.byteLength;
           progress[i] = Math.min(.99, received / length);
@@ -1214,7 +1217,15 @@ function renderTable() {
   $("content").append(table);
 }
 // Keep the grid and its scroll anchors mounted while applying a panel edit.
+function affectsCalculations(key) {
+  if (state.tab === "gpu" || !state.calculations.size) return false;
+  const sources = state.multiPanels?.get(key)?.metrics ?? [key];
+  return [...state.calculations.values()].some(def =>
+    Object.values(def.inputs).some(input => sources.includes(input)));
+}
+
 function refreshPanel(key) {
+  if (affectsCalculations(key)) return render({refreshData:true});
   const root = [...$("content").querySelectorAll(".card")].find(node => node.dataset.metric === key);
   if (root && !mountedPanels.get(root)?.updateSeries()) render({layoutOnly:true,replaceKey:key});
 }
@@ -1263,9 +1274,9 @@ function render({refreshData = false,layoutOnly = false,replaceKey} = {}) {
   if (charts || gpu) {
     if (charts) {
       pruneMetrics();
-      if (!layoutOnly) rebuildCalculations();
       const metrics = rawKeys({includeOmitted:true}).sort((a,b) => priority(a) - priority(b) || a.localeCompare(b));
       keys = [...state.calculations.keys(), ...metricPanelKeys(metrics)];
+      if (!layoutOnly) rebuildCalculations();
     } else keys = gpuPanelKeys();
     // Data updates must not tear down the painted canvases. Rebuild only when
     // the view, available panels or lines have changed.
@@ -1417,7 +1428,35 @@ $("about-title").append(document.querySelector(".brand .version-badge").cloneNod
 for (const item of document.querySelectorAll(".open-about")) {
   item.onclick = () => $("about-dialog").showModal();
 }
-$("open-run").onclick = () => openRun(current()?.id);
+$("open-run").onclick = event => {
+  const anchor = event.currentTarget;
+  const existing = anchor.nextElementSibling;
+  if (existing?.matches(".run-picker:popover-open")) return existing.hidePopover();
+  if (!state.runs.length) return;
+  const project = state.project;
+  const menu = el("div","popup legend-menu run-picker");
+  menu.popover = "auto";
+  menu.setAttribute("role","menu");
+  menu.setAttribute("aria-labelledby",anchor.id);
+  const seen = new Set(), duplicates = new Set();
+  for (const run of state.runs) {
+    if (seen.has(run.name)) duplicates.add(run.name);
+    seen.add(run.name);
+  }
+  const items = state.runs.map(run => {
+    const name = duplicates.has(run.name) ? run.name + " · " + run.id : run.name;
+    const item = button(name,"stat",() => {
+      menu.hidePopover();
+      if (state.project === project && state.runs.some(r => r.id === run.id)) openRun(run.id);
+    });
+    item.setAttribute("role","menuitem");
+    item.replaceChildren(el("i"),el("span","legend-name",name));
+    setCurveColor(item,state.colors.get(run.id));
+    return item;
+  });
+  menu.append(...items);
+  showChartMenu(anchor,menu,items);
+};
 $("open-export").onclick = () => openExport();
 $("open-storage").onclick = () => openStorage(state.focus);
 $("active-run").onchange = e => openRun(e.target.value, state.tab);

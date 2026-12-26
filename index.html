@@ -40,7 +40,7 @@
 <body>
   <header>
     <button class="icon mobile" id="menu" data-aria="showList" data-icon="menu"></button>
-    <a class="brand" data-version="0.9.0" href="#/projects" data-aria="projects"><img src="./mark.svg" alt="" width="27" height="27">RunAtlas<span class="version-badge" title="RunAtlas 0.9.0">0.9.0</span></a>
+    <a class="brand" data-version="0.9.1" href="#/projects" data-aria="projects"><img src="./mark.svg" alt="" width="27" height="27">RunAtlas<span class="version-badge" title="RunAtlas 0.9.1">0.9.1</span></a>
     <span class="crumb" data-i18n="local">Local</span><span class="slash">/</span>
     <a class="crumb" id="projects-home" href="#/projects" data-i18n="projects">Projects</a><span class="slash project-slash">/</span>
     <div class="project">
@@ -192,7 +192,7 @@
           </button>
           <button id="open-storage" class="soft" data-tip="storage" data-aria="storage" data-icon="storage" aria-haspopup="dialog"><span data-i18n="storage"></span></button>
           <button id="open-export" class="soft" data-tip="exportData" data-aria="exportData" data-icon="download" aria-haspopup="dialog"><span data-i18n="exportData"></span></button>
-          <button id="open-run" class="action" data-tip="openRun" data-icon="arrow" data-i18n="openRun">Open run</button>
+          <button id="open-run" class="action" aria-haspopup="menu" aria-expanded="false" data-icon="down" data-i18n="openRun">Open run</button>
         </div>
         <section id="run-view" hidden>
           <div class="row namebar">
@@ -512,7 +512,7 @@
             <div id="panel-strength">
               <label for="panel-number" id="panel-parameter" data-i18n="weight">Weight</label>
               <div class="row">
-                <input type="range" id="panel-slider" data-aria="strength">
+                <input type="range" id="panel-slider" aria-labelledby="panel-parameter">
                 <input type="number" id="panel-number" required>
               </div>
             </div>
@@ -524,7 +524,7 @@
             <section class="stroke-controls">
               <div class="row">
                 <strong data-i18n="lineStyle">Line style</strong><div class="spacer"></div>
-                <button type="button" id="stroke-reset" data-icon="reset" disabled><span data-i18n="strokeReset">Reset</span></button>
+                <button type="button" id="stroke-reset" data-icon="reset" disabled><span data-i18n="strokeReset">Reset all</span></button>
               </div>
               <label><span data-i18n="lineWidth">Width</span><input type="range" data-stroke="width" min="0.5" max="6" step="0.5"><output></output></label>
               <label><span data-i18n="lineOpacity">Opacity</span><input type="range" data-stroke="opacity" min="0" max="100"><output></output></label>
@@ -631,7 +631,7 @@
     </div>
   </dialog>
   <dialog id="login" class="auth-dialog" aria-labelledby="login-heading">
-    <div class="row account-brand"><img src="./mark.svg" width="30" height="30" alt="">RunAtlas<span class="version-badge" title="RunAtlas 0.9.0">0.9.0</span></div>
+    <div class="row account-brand"><img src="./mark.svg" width="30" height="30" alt="">RunAtlas<span class="version-badge" title="RunAtlas 0.9.1">0.9.1</span></div>
     <h2 id="login-heading"></h2>
     <form id="login-form">
       <p class="caption" id="login-help" data-i18n="tokenHelp"></p>

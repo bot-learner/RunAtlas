@@ -78,6 +78,7 @@ svg {flex:none;width:17px;height:17px;stroke:currentColor;fill:none;stroke-width
 .action:hover {color:white;background:#056476}
 .action svg {width:15px}
 #open-run {flex-direction:row-reverse}
+.run-picker .stat i {width:10px;height:10px;border-radius:50%}
 #open-export,#open-storage {gap:6px;padding:6px 10px;background:var(--surface);border:1px solid var(--border)}
 #open-export:hover,#open-storage:hover {background:var(--control)}
 #open-export svg,#open-storage svg {width:15px}
@@ -176,8 +177,8 @@ header,header option {background:#141517;color:var(--ink)}
 #rail .active {background:var(--tint);color:var(--blue);font-weight:600}
 .open-about svg {fill:currentColor;stroke:none}
 @media(min-width:761px) {
-  #rail .open-about {position:relative;margin-top:auto}
-  #rail .open-about::before {content:"";position:absolute;top:-2px;width:60%;height:1px;background:var(--line)}
+  #rail .open-about {position:relative;margin-top:24px}
+  #rail .open-about::before {content:"";position:absolute;top:-14px;width:60%;height:1px;background:var(--line)}
 }
 #rail .open-about:hover {color:var(--strong)}
 #rail .open-about:hover svg {color:#e5a209}
@@ -512,6 +513,9 @@ body.focused :is(#reveal,#menu,.heading .badge) {display:none!important}
 .storage-totals .row {justify-content:space-between;padding:12px 16px;font-size:13px}
 .storage-totals .row + .row {border-left:1px solid var(--line)}
 #storage-content {font-variant-numeric:tabular-nums}
+.storage-location {margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:7px}
+.storage-location .row {justify-content:space-between;font-size:13px;margin-bottom:5px}
+.storage-location code {display:block;font:12px/1.6 monospace;overflow-wrap:anywhere;user-select:all}
 #storage-content p:last-child {margin-bottom:0;line-height:1.6}
 .detail p, dialog p, .empty p { color:var(--muted); font-size:13px; margin:10px 0 }
 .detail textarea { background:var(--surface);border:1px solid var(--line); border-radius:8px; width:100%; resize:vertical; padding:12px; color:var(--ink); font:inherit; margin:10px 0 }
@@ -675,24 +679,24 @@ dialog h3 { margin-top:21px; font-size:14px }
   display:grid;grid-template-columns:29% minmax(0,1fr) 50px;gap:12px;align-items:center;
   font-weight:400;margin:12px 0
 }
-.stroke-controls input {
+:is(.stroke-controls input,#panel-slider) {
   appearance:none;display:block;width:100%;height:26px;margin:0;padding:0;border:0;
   background:transparent;cursor:pointer;--halo:transparent;
   --track:linear-gradient(to right,var(--teal) var(--fill),var(--border) var(--fill))
 }
-.stroke-controls input::-webkit-slider-runnable-track {height:4px;border-radius:4px;background:var(--track)}
-.stroke-controls input::-moz-range-track {height:4px;border-radius:4px;background:var(--track)}
-.stroke-controls input::-webkit-slider-thumb {
+:is(.stroke-controls input,#panel-slider)::-webkit-slider-runnable-track {height:4px;border-radius:4px;background:var(--track)}
+:is(.stroke-controls input,#panel-slider)::-moz-range-track {height:4px;border-radius:4px;background:var(--track)}
+:is(.stroke-controls input,#panel-slider)::-webkit-slider-thumb {
   appearance:none;box-sizing:border-box;width:14px;height:14px;margin-top:-5px;border-radius:50%;
   border:2px solid var(--teal);background:var(--surface);box-shadow:0 0 0 4px var(--halo),0 1px 3px #0002
 }
-.stroke-controls input::-moz-range-thumb {
+:is(.stroke-controls input,#panel-slider)::-moz-range-thumb {
   box-sizing:border-box;width:14px;height:14px;border-radius:50%;
   border:2px solid var(--teal);background:var(--surface);box-shadow:0 0 0 4px var(--halo),0 1px 3px #0002
 }
-.stroke-controls input:enabled:is(:hover,:focus-visible,:active) {--halo:color-mix(in srgb,var(--teal) 18%,transparent)}
+:is(.stroke-controls input,#panel-slider):enabled:is(:hover,:focus-visible,:active) {--halo:color-mix(in srgb,var(--teal) 18%,transparent)}
 .stroke-controls label:has(:disabled) {opacity:.55}
-.stroke-controls input:disabled {cursor:default}
+:is(.stroke-controls input,#panel-slider):disabled {cursor:default}
 .stroke-controls output {
   text-align:center;font-variant-numeric:tabular-nums;color:var(--subtle);font-size:12px;
   background:var(--control);border-radius:5px;padding:4px 0
@@ -708,7 +712,7 @@ dialog h3 { margin-top:21px; font-size:14px }
 .editor-controls p {font-size:12px;line-height:1.65}
 #panel-original-label {display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer}
 #panel-original {width:15px;height:15px;margin:0}
-#panel-slider {margin:0;height:5px;cursor:pointer}
+#panel-slider {flex:1;min-width:0}
 #panel-number {width:80px;flex:none;text-align:center;padding:6px}
 .axis-settings {font-size:13px}
 .axis-settings strong {font-weight:600}

@@ -58,8 +58,8 @@ ${start} as run:
     # runatlas.save("config.yaml")`;
 }
 
-function guideCopy(code) {
-  const copy = button(tr("copyCode"),"icon",async () => {
+function guideCopy(code, label = tr("copyCode")) {
+  const copy = button(label,"icon",async () => {
     try {
       await navigator.clipboard.writeText(code.textContent);
       copy.replaceChildren(icon("check"));
