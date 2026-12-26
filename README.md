@@ -77,7 +77,7 @@ Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the 
 
 ## Install the AI skill (optional)
 
-For 0.9.0, copy `skills/runatlas` from the matching source tree or deployment ZIP to `.agents/skills/runatlas/` in your project. Development builds that include `runatlas skill` also support offline installation.
+RunAtlas 0.9.1 includes the Codex skill. Install it offline from your project directory.
 
 ```bash
 # Run from the project or subfolder where you want the skill available.
@@ -120,8 +120,8 @@ If you use a custom port, pass the same `--port` to both `stop` and `serve`. Reu
 
 | Version | Highlights |
 | --- | --- |
+| [0.9.1](https://pypi.org/project/runatlas/0.9.1/) | Load metrics faster, open logs at the newest lines, and recalculate formulas when input smoothing changes. Install the bundled Codex skill offline. |
 | [0.9.0](https://pypi.org/project/runatlas/0.9.0/) | Compare runs, aggregate results across seeds, and export interactive offline HTML reports. Charts gain adaptive smoothing, independent X axes, and axis breaks. |
 | [0.8.4](https://pypi.org/project/runatlas/0.8.4/) | Overlay up to six metrics with matching units using distinct line styles. Returning from a run restores the cached workspace first. |
-| [0.8.3](https://pypi.org/project/runatlas/0.8.3/) | Show new runs automatically, save notes immediately, and capture console output by default. Calculated panels follow live metrics. |
 
 [View the full changelog →](CHANGELOG.md#english)

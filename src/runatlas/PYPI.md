@@ -1,4 +1,4 @@
-# RunAtlas 0.9.0
+# RunAtlas 0.9.1
 
 [View RunAtlas on GitHub](https://github.com/bot-learner/RunAtlas)
 
@@ -12,6 +12,8 @@ The Python SDK and dashboard server both use the standard library. You can run
 them locally without Docker or a cloud account.
 
 Compare runs side by side, synchronize chart cursors and export publication figures or interactive offline HTML reports. In **Export data**, select **Include offline report (ZIP)**, unzip the download and open `report.html` in a browser. Each chart also supports adaptive smoothing and its own X axis with automatic breaks. Panel edits save automatically.
+
+**New in 0.9.1** · Metrics load faster on repeat visits. Logs open at the latest 100 lines. Calculated panels now use smoothed inputs and update when you adjust smoothing. Turn off smoothing on each input to calculate from raw values.
 
 ## Try the dashboard
 
@@ -60,7 +62,7 @@ messages in **Logs**. The context manager finishes the run when the block exits.
 - **Review media.** Use `run.log_image()` and `run.log_video()` to browse model outputs by step.
 - **Inspect run history.** Review the Git revision, launch command and Python environment. Use `run.log_checkpoint()` to record a local path without uploading the weights.
 - **Compare runs.** Pin a baseline, highlight a run across charts, and drag a panel edge to make room for a closer look.
-- **Overlay metrics.** Pass `panels={"Loss": ["train/loss", "val/loss"]}` to `runatlas.init()` to share a Y axis. Colors identify runs and stroke patterns distinguish metrics. [See the Python example](https://github.com/bot-learner/RunAtlas/blob/v0.9.0/examples/multi_metric.py).
+- **Overlay metrics.** Pass `panels={"Loss": ["train/loss", "val/loss"]}` to `runatlas.init()` to share a Y axis. Colors identify runs and stroke patterns distinguish metrics. [See the Python example](https://github.com/bot-learner/RunAtlas/blob/v0.9.1/examples/multi_metric.py).
 - **Inspect curves.** Zoom into a range and adjust smoothing or axis limits for each panel.
 - **Monitor GPUs.** Track NVIDIA utilization, memory, temperature, and power when `nvidia-smi` is available.
 - **Keep results together.** Save files alongside metrics and logs. The SDK can cache updates offline and sync them when the connection returns.

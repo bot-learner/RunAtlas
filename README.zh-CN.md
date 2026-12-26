@@ -77,7 +77,7 @@ with runatlas.init(project="vision-demo", name="Baseline") as run:
 
 ## 安装 AI 技能（可选）
 
-使用 0.9.0 时，将对应版本源码或部署 ZIP 中的 `skills/runatlas` 复制到项目的 `.agents/skills/runatlas/`。支持 `runatlas skill` 的开发版还可以离线安装。
+RunAtlas 0.9.1 已内置 Codex 技能，可在项目目录中离线安装。
 
 ```bash
 # 在项目根目录或要启用技能的子目录运行
@@ -120,8 +120,8 @@ runatlas serve --background
 
 | 版本 | 主要更新 |
 | --- | --- |
+| [0.9.1](https://pypi.org/project/runatlas/0.9.1/) | 加快指标加载，日志默认定位到最新记录。计算面板随输入曲线的平滑设置自动重算。支持离线安装内置的 Codex 技能。 |
 | [0.9.0](https://pypi.org/project/runatlas/0.9.0/) | 新增多种子统计、实验对比和交互式离线 HTML 报告。图表支持自适应平滑、独立横轴和断轴。 |
 | [0.8.4](https://pypi.org/project/runatlas/0.8.4/) | 同一张图可用不同线型叠加最多六个同量纲指标。从单个实验返回时优先显示缓存的工作区。 |
-| [0.8.3](https://pypi.org/project/runatlas/0.8.3/) | 自动显示新实验，即时保存备注，默认采集终端输出。计算面板随训练数据更新。 |
 
 [查看完整版本更新日志 →](CHANGELOG.md#中文)

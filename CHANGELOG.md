@@ -6,6 +6,13 @@
 
 [Upgrade to the latest stable release](README.md#upgrade-to-the-latest-stable-release)
 
+### 0.9.1 · 2026-12-26
+
+- **Calculated panels now use smoothed inputs.** Changing an input’s smoothing recalculates dependent formulas at matching steps. Disable smoothing on each input to reproduce calculations on raw values. Auto smoothing strength is adjustable per panel or curve.
+- Cache metric responses and queue uncached reads per project. Logs open at the latest 100 lines and load older entries as you scroll up. Storage shows the absolute database path and lets you copy it. New GPU samples are compressed when this saves space.
+- Add left and bottom axes to publication charts. Choose a run by color and name in Open run and Apply to. Reset all restores line styles across all runs and scopes.
+- Install the bundled Codex skill offline with `runatlas skill install`.
+
 ### 0.9.0 · 2026-12-23
 
 - Shipped experiment comparison, multi-seed statistics, interactive offline HTML reports, adaptive smoothing, and per-chart X axes and axis breaks.
@@ -47,6 +54,13 @@
 ## 中文
 
 [升级到最新稳定版](README.zh-CN.md#升级到最新稳定版)
+
+### 0.9.1 · 2026-12-26
+
+- **计算面板改用平滑后的输入值。** 调整输入曲线的平滑设置后，关联公式会按相同 Step 自动重算。若要复现旧版的原始值计算，请关闭各输入曲线的平滑。自动平滑强度可按面板或单条曲线调整。
+- 新增指标缓存，同一项目的未缓存查询排队读取。日志默认显示最新 100 行，上滚加载更早记录。Storage 可查看并复制数据库绝对路径。新写入的 GPU 样本在压缩后更小时采用压缩存储。
+- 出版图补齐左侧和底部轴线。Open run 和 Apply to 可按颜色和名称选择实验。Reset all 一次恢复所有实验、所有作用范围的线型设置。
+- 内置 Codex 技能，可通过 `runatlas skill install` 离线安装。
 
 ### 0.9.0 · 2026-12-23
 

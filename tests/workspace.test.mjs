@@ -367,20 +367,25 @@ test("deleting a row that removes the scrollbar keeps the view across an unchang
   assert.equal(events.size,0);
 });
 
-test("applying smoothing updates only the edited chart without rebuilding the scrollable grid", () => {
+test("smoothing refreshes only the edited chart unless a formula depends on it", () => {
   const source = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
   const cards = ["loss","train/accuracy"].map(metric => ({dataset:{metric}}));
   const calls = [];
   const view = createContext({
+    state:{calculations:new Map()},
     $:() => ({querySelectorAll:() => cards}),
     mountedPanels:new WeakMap(cards.map(card => [card,{
       updateSeries() { calls.push(card.dataset.metric); return true; }
     }])),
     render:() => assert.fail("the workspace must stay mounted")
   });
-  runInContext(source.slice(source.indexOf("function refreshPanel("),source.indexOf("function refreshGrid(")),view);
+  runInContext(source.slice(source.indexOf("function affectsCalculations("),source.indexOf("function refreshGrid(")),view);
   view.refreshPanel("train/accuracy");
   assert.deepEqual(calls,["train/accuracy"]);
+  view.state.calculations.set("sum",{inputs:{A:"loss"}});
+  view.render = options => calls.push(plain(options));
+  view.refreshPanel("loss");
+  assert.deepEqual(calls.pop(),{refreshData:true});
   // A live refresh may have removed the metric while its editor was open.
   cards.pop();
   view.refreshPanel("train/accuracy");

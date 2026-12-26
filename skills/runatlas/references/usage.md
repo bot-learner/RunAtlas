@@ -19,7 +19,7 @@ Python 包包含网页、服务端和训练 SDK。在你的 Python 环境中从 
 python -m pip install --upgrade runatlas
 ```
 
-如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.9.0-py3-none-any.whl`。
+如需从源码安装，可运行 `python -m pip install ./runatlas`。离线安装时，按实际文件名执行 `python -m pip install ./runatlas-0.9.1-py3-none-any.whl`。
 
 ### 在本地使用
 
@@ -129,7 +129,7 @@ runatlas status
 no_proxy=127.0.0.1 python -m pip install --upgrade --no-index --find-links http://127.0.0.1:5093/sdk/ runatlas
 ```
 
-第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.9.0-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
+第一次连接本机默认地址时也可以直接执行 `runatlas login`。看到 `Online` 后，检查账号和看板地址。使用 VS Code 端口转发时，如果本机映射端口和服务端口不同，训练机上的命令应填写训练机能访问的地址。Windows 或离线安装可在「快速上手」点「下载安装包」，执行 `python -m pip install ./runatlas-0.9.1-py3-none-any.whl`。如果环境中已有旧包 `runatlas-local`，请先卸载该旧包再安装新包，两者共用相同的 Python 导入名。
 
 ### 2. 验证第一条曲线
 
@@ -176,7 +176,7 @@ RunAtlas 按**训练进程所在的机器**选择采集方式。用 Mac 打开�
 Windows PowerShell 用户可以从「快速上手」下载安装包，在下载目录执行以下命令。仅在自动查找失败时设置最后一行，路径需按实际安装位置调整。
 
 ```powershell
-python -m pip install --upgrade .\runatlas-0.9.0-py3-none-any.whl
+python -m pip install --upgrade .\runatlas-0.9.1-py3-none-any.whl
 runatlas login --url http://127.0.0.1:5093
 runatlas status
 $env:RUNATLAS_NVIDIA_SMI = 'C:\Windows\System32\nvidia-smi.exe'
@@ -469,7 +469,7 @@ runatlas import --project vision --follow results/baseline/metrics.jsonl
 
 ## 看板操作
 
-建议将看板服务端和训练机的 SDK 一起升级到 0.9.0。网页功能由服务端提供。
+建议将看板服务端和训练机的 SDK 一起升级到 0.9.1。网页功能由服务端提供。
 
 ### 对比实验
 
@@ -582,7 +582,7 @@ CSV、Markdown、LaTeX 导出全部已选行和当前筛选后的配置列。大
 2. 输入公式，例如为 A 选择 `train/q_loss`，为 B 选择 `train/value_loss`，用 `A + B` 查看两项损失之和。公式支持数字、括号和加减乘除。预览沿用面板的平滑设置，并显示有效实验数和数据点数。
 3. 点击「添加面板」保存，在「计算面板」分组查看结果。点击卡片上的 **ƒx** 可编辑公式。删除计算面板后可从「已收起的面板」还原，已保存的公式和其他面板对它的引用都会保留。
 
-每条 Run 独立计算，只使用参与公式的指标在相同原始 Step 上的值。缺值、除零和非有限结果会被跳过。相对横轴和平滑只影响展示。数据刷新时会重新计算。公式不会写入训练记录，也不包含在原始指标 CSV 中。
+每条 Run 独立计算，只使用参与公式的指标在相同原始 Step 上的值。缺值、除零和非有限结果会被跳过。公式使用各输入曲线平滑后的值。调整输入的平滑设置或刷新数据时，结果会自动重算。若要使用原始值，请关闭各输入曲线的平滑。相对横轴只影响展示。公式不会写入训练记录，也不包含在原始指标 CSV 中。
 
 每页数量、排序、筛选规则和计算面板按项目保存在当前浏览器中。
 
