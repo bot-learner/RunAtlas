@@ -14,6 +14,7 @@ import sqlite3
 import tempfile
 import threading
 import time
+import weakref
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -165,6 +166,13 @@ class MetricCache:
         self.entries = OrderedDict()
         self.size = 0
         self.lock = threading.Lock()
+        self.readers = weakref.WeakValueDictionary()
+
+    def reader(self, store, project):
+        # Concurrent SQLite row conversion is expensive under the GIL. Queue
+        # cold loads per project only. Idle projects retain no read lock.
+        with self.lock:
+            return self.readers.setdefault((store, project), threading.Lock())
 
     def get(self, key):
         with self.lock:
@@ -246,19 +254,27 @@ class Handler(BaseHTTPRequestHandler):
         key = metric_key(self.store, project, info, excluded, compressed)
         entry = cache.get(key)
         if entry is None:
-            detail = self.store.detail(project, run, exclude=excluded or ())
-            # A write may have landed between the metadata check and detail's
-            # snapshot. Only cache under the revision actually read.
-            snapshot = {k: v for k, v in detail.items() if k not in ("series", "omitted")}
-            key = metric_key(self.store, project, snapshot, excluded, compressed)
-            body = json.dumps(detail, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
-            decoded_size = None
-            if compressed and len(body) >= 4096:
-                decoded_size = len(body)
-                body = gzip.compress(body, compresslevel=1, mtime=0)
-            entry = body, decoded_size
-            cache.put(key, entry)
+            with cache.reader(self.store, project):
+                # Another request may have populated this entry while we waited.
+                entry = cache.get(key)
+                if entry is None:
+                    entry = self.build_metric_response(project, run, excluded, compressed)
         return self.reply(entry[0], decoded_size=entry[1])
+
+    def build_metric_response(self, project, run, excluded, compressed):
+        detail = self.store.detail(project, run, exclude=excluded or ())
+        # A write may have landed between the metadata check and detail's
+        # snapshot. Only cache under the revision actually read.
+        snapshot = {k: v for k, v in detail.items() if k not in ("series", "omitted")}
+        key = metric_key(self.store, project, snapshot, excluded, compressed)
+        body = json.dumps(detail, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+        decoded_size = None
+        if compressed and len(body) >= 4096:
+            decoded_size = len(body)
+            body = gzip.compress(body, compresslevel=1, mtime=0)
+        entry = body, decoded_size
+        self.server.metric_cache.put(key, entry)
+        return entry
 
     def watch_activity(self, params):
         slots = self.server.guard.streams

@@ -618,6 +618,9 @@ class Store:
         with self.connection(project) as conn:
             conn.execute("BEGIN")
             info = get_run(conn, run)
+            # Point queries use positional fields only. Reuse SQLite's tuples
+            # directly instead of wrapping and unpacking every row.
+            conn.row_factory = None
             series = {}
             if excluded:
                 # Use the (run, metric, step) index. Never materialize points for
@@ -630,7 +633,7 @@ class Store:
                     else:
                         rows = conn.execute("SELECT step,value FROM points WHERE run=? AND metric=? ORDER BY step",
                                             (run, key))
-                        series[key] = [(step, value) for step, value in rows]
+                        series[key] = rows.fetchall()
                 return {**info, "series": series, "omitted": omitted}
             for key, step, value in conn.execute(
                     "SELECT metric,step,value FROM points WHERE run=? ORDER BY metric,step", (run,)):
