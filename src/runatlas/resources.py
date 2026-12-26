@@ -89,7 +89,9 @@ def storage_report(store, project):
             runs[run].update(files=size, versions=count)
             runs[run]["meta"] += meta
         hidden = {row[0] for row in conn.execute("SELECT run FROM run_trash")}
-        return {"database": database, "metrics": pages.get("points"), "logs": pages.get("console"),
+        database_path = next(row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main")
+        return {"database": database, "database_path": database_path,
+                "metrics": pages.get("points"), "logs": pages.get("console"),
                 "files": sum(r["files"] for r in runs.values()),
                 "versions": sum(r["versions"] for r in runs.values()), "trash_count": len(hidden),
                 "runs": [r for key,r in runs.items() if key not in hidden]}

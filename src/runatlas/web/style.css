@@ -513,6 +513,9 @@ body.focused :is(#reveal,#menu,.heading .badge) {display:none!important}
 .storage-totals .row {justify-content:space-between;padding:12px 16px;font-size:13px}
 .storage-totals .row + .row {border-left:1px solid var(--line)}
 #storage-content {font-variant-numeric:tabular-nums}
+.storage-location {margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:7px}
+.storage-location .row {justify-content:space-between;font-size:13px;margin-bottom:5px}
+.storage-location code {display:block;font:12px/1.6 monospace;overflow-wrap:anywhere;user-select:all}
 #storage-content p:last-child {margin-bottom:0;line-height:1.6}
 .detail p, dialog p, .empty p { color:var(--muted); font-size:13px; margin:10px 0 }
 .detail textarea { background:var(--surface);border:1px solid var(--line); border-radius:8px; width:100%; resize:vertical; padding:12px; color:var(--ink); font:inherit; margin:10px 0 }

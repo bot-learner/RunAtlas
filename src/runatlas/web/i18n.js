@@ -383,6 +383,8 @@ const messages = {
   missingInfo: ["Not recorded","未记录","未記錄","未記録"],
   storage: ["Storage","空间占用","空間用量","ストレージ"],
   storageScope: ["Storage scope","统计范围","統計範圍","集計範囲"],
+  projectLogPath: ["Project log database · server path","项目日志数据库 · 服务器路径","專案日誌資料庫 · 伺服器路徑","プロジェクトのログデータベース · サーバーパス"],
+  copyPath: ["Copy path","复制路径","複製路徑","パスをコピー"],
   projectTotal: ["All runs · {n}","全部实验 · {n}","全部實驗 · {n}","すべての実験 · {n}"],
   visibleTotal: ["Visible runs · {n}","可见实验 · {n}","可見實驗 · {n}","表示中の実験 · {n}"],
   calcStorage: ["Calculating storage…","正在统计空间占用…","正在統計空間用量…","ストレージを計算中…"],

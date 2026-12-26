@@ -119,6 +119,14 @@ function drawStorage(report, runs) {
   const note = tr(runs ? "estimateNote" : "dbNote") + " " + tr("uploadNote") +
     (!runs && report.trash_count ? " " + tr("trashStorage",{n:report.trash_count}) : "");
   $("storage-content").replaceChildren(panel,totals,el("p","caption",tr("fileVersions",{n:versions})),el("p","caption",note));
+  if (report.database_path) {
+    const location = el("div","storage-location");
+    const path = el("code","",report.database_path);
+    const heading = el("div","row");
+    heading.append(el("strong","",tr("projectLogPath")),guideCopy(path,tr("copyPath")));
+    location.append(heading,path);
+    totals.after(location);
+  }
 }
 
 function openStorage(id = "") {
