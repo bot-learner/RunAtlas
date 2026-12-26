@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="../skills/runatlas/assets/runatlas.svg" width="260" alt="RunAtlas"><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../skills/runatlas/assets/runatlas-dark.png">
+    <img src="../skills/runatlas/assets/runatlas.png" width="260" alt="RunAtlas">
+  </picture><br>
   <strong><a href="https://bot-learner.github.io/RunAtlas/" target="_blank" rel="noopener noreferrer">在线体验 ↗</a></strong> · 4 个项目 · 18 条模拟实验 · <a href="README.md">English</a>
 </p>
 
@@ -12,7 +15,7 @@ python demo/build.py --serve --port 5094
 ```
 
 <p align="center">
-  <a href="http://127.0.0.1:5094/" target="_blank" rel="noopener noreferrer"><img src="../skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="进入本地交互演示"></a><br>
+  <a href="http://127.0.0.1:5094/" target="_blank" rel="noopener noreferrer"><img src="../skills/runatlas/assets/demo-button.zh-CN.png" width="258" alt="进入本地交互演示"></a><br>
   <sub>在远程服务器上运行时，请先转发 5094 端口。在启动演示的终端按 Ctrl+C 即可停止。</sub>
 </p>
 

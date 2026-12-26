@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="skills/runatlas/assets/runatlas.svg" width="390" alt="RunAtlas">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="skills/runatlas/assets/runatlas-dark.png">
+    <img src="skills/runatlas/assets/runatlas.png" width="390" alt="RunAtlas">
+  </picture>
 </p>
 
 <p align="center">
@@ -8,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://bot-learner.github.io/RunAtlas/?from=github" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.svg" width="320" alt="Try the interactive demo online"></a><br>
+  <a href="https://bot-learner.github.io/RunAtlas/?from=github" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.png" width="320" alt="Try the interactive demo online"></a><br>
   <sub>4 projects &nbsp;·&nbsp; 18 simulated runs &nbsp;·&nbsp; <a href="demo/README.md">Run locally</a><br>Ctrl+click or ⌘+click opens a new tab directly. You can also move the demo to a new tab after it opens.</sub>
 </p>
 

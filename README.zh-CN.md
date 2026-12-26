@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="skills/runatlas/assets/runatlas.svg" width="390" alt="RunAtlas">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="skills/runatlas/assets/runatlas-dark.png">
+    <img src="skills/runatlas/assets/runatlas.png" width="390" alt="RunAtlas">
+  </picture>
 </p>
 
 <p align="center">
@@ -8,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://bot-learner.github.io/RunAtlas/?from=github-zh" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.zh-CN.svg" width="258" alt="在线体验 RunAtlas 交互演示"></a><br>
+  <a href="https://bot-learner.github.io/RunAtlas/?from=github-zh" target="_blank" rel="noopener noreferrer"><img src="skills/runatlas/assets/demo-button.zh-CN.png" width="258" alt="在线体验 RunAtlas 交互演示"></a><br>
   <sub>4 个项目 &nbsp;·&nbsp; 18 条模拟实验 &nbsp;·&nbsp; <a href="demo/README.zh-CN.md">在本地运行</a><br>按住 Ctrl 或 ⌘ 点击可直接新开标签页。普通点击后，也可以在演示页选择移到新标签页。</sub>
 </p>
 
