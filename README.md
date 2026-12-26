@@ -28,7 +28,7 @@
 
 ## Quick start
 
-**RunAtlas 0.9.0** adds multi-seed statistics, interactive offline HTML reports and adaptive smoothing. Each chart has its own X axis and gap controls.
+RunAtlas supports multi-seed statistics, interactive offline HTML reports and adaptive smoothing. Each chart has its own X axis and gap controls.
 
 **Python 3.10+ · Zero third-party runtime dependencies · [MIT license](LICENSE)**
 
@@ -38,6 +38,8 @@ Both the Python SDK and the dashboard server use only the standard library. Inst
 python -m pip install --upgrade runatlas
 runatlas serve --background
 ```
+
+> **Try the development build** · Check out `dev` locally, run `python -m pip install -e .` from the repository root, then start the dashboard. The [development updates](#development-updates) below cover changes since v0.9.0.
 
 Open [your dashboard](http://127.0.0.1:5093/). To see your first curves, run `runatlas demo --steps 20` or [log your own metrics](#example). Data stays in `./runatlas_data/` by default, even after you stop the server with `runatlas stop`.
 
@@ -56,6 +58,36 @@ Use [Compare](skills/runatlas/references/usage.md#对比实验) to spot differen
 | **Build a custom view** | Combine metrics with formulas. Resize or hide panels, switch themes, and set smoothing and axis bounds per chart. |
 | **Keep a record** | Save hyperparameters, notes, logs, and files together. Cache updates offline and sync them when the connection returns. |
 | **Share results** | Export selected runs as CSV or ZIP. Download a chart as PNG, SVG, PDF, or JPG. Check storage usage by data type. |
+
+## Development updates
+
+### Calculate metrics from smoothed curves
+
+In **Add panel**, assign `val/loss` to A and `train/loss` to B. Enter `A - B` to plot the loss gap at each validation step. RunAtlas smooths each input with its own settings, then matches original steps within each run. It skips missing values and division by zero.
+
+- In **Edit panel → Apply to**, use the color dots to pick a run or adjust the whole panel. **Auto** smoothing strength ranges from 1 to 100 and defaults to 50.
+- Changing an input’s smoothing updates the preview, saved results, and downstream formulas. The result defaults to no additional smoothing. Choose **Raw** on the inputs to calculate directly from recorded values.
+- **Line style → Reset all** restores the default width and both opacity settings for every curve in the panel, including individual run overrides.
+
+### Inspect runs and export charts
+
+| Control | What to try |
+| --- | --- |
+| **Open run** | Pick a run by color and name. IDs distinguish runs with identical names. Manage hidden panels in the project workspace. |
+| **Logs** | Start at the last line with the latest 100 lines loaded. Scrolling up pauses live following and loads another 100 lines near the top. Choose **Latest** to resume. |
+| **Storage** | View and copy the absolute server path to the project’s SQLite database. All runs in the project share this file for metrics, console logs, and GPU samples. |
+| **Publication mode** | Export figures with left and bottom axes, outward ticks, and light dashed gridlines. Choose a single or double column width, font size, and legend position. |
+
+### Loading and storage
+
+The server queues uncached metric reads per project, reuses recent responses, and reads fresh data when a run’s revision changes. The response cache holds up to 64 MiB and supports gzip transfers. RunAtlas compresses new GPU samples when that saves space and can still read older records.
+
+<details>
+<summary>One local measurement and its scope</summary>
+
+Six concurrent clients fetched 282,092 metric points across 13 runs on the same server. The full batch took 8.17 seconds with a cold cache before the change and 1.07 seconds afterward. The decompressed responses had identical checksums. With a warm cache the updated server took 0.027 seconds. These timings cover local HTTP requests only. Remote page loads also depend on bandwidth, latency, and browser rendering.
+
+</details>
 
 ## Example
 
