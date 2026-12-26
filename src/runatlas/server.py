@@ -1,5 +1,8 @@
 """RunAtlas local HTTP API and dashboard. No files are served from the data directory."""
+from collections import OrderedDict
 import csv
+import gzip
+import hashlib
 import io
 from itertools import groupby
 import json
@@ -20,7 +23,7 @@ from urllib.parse import parse_qsl, quote, urlsplit
 from . import __version__, access, resources
 from .accounts import AccountError, Accounts, SESSION_SECONDS, public_user
 from .distribution import WHEEL, dashboard_html, report_template, wheel
-from .storage import DB, Conflict, Store, get_run, identifier, project_dirs
+from .storage import DB, Conflict, Store, clean_text, get_run, identifier, project_dirs
 
 WEB = Path(__file__).with_name("web")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -154,6 +157,44 @@ def export_runs(store, project, data, output):
     return fmt
 
 
+class MetricCache:
+    """Bound cached wire responses across all accounts and filter combinations."""
+
+    def __init__(self, limit=64 * 1024**2):
+        self.limit = limit
+        self.entries = OrderedDict()
+        self.size = 0
+        self.lock = threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            entry = self.entries.get(key)
+            if entry is not None:
+                self.entries.move_to_end(key)
+            return entry
+
+    def put(self, key, entry):
+        size = len(entry[0])
+        if size > self.limit:
+            return
+        with self.lock:
+            old = self.entries.pop(key, None)
+            if old is not None:
+                self.size -= len(old[0])
+            self.entries[key] = entry
+            self.size += size
+            while self.size > self.limit or len(self.entries) > 512:
+                _, evicted = self.entries.popitem(last=False)
+                self.size -= len(evicted[0])
+
+
+def metric_key(store, project, info, excluded, compressed):
+    # Include metadata such as pin and record ID that can change without a
+    # metric revision. Hash potentially large filters instead of retaining them.
+    identity = json.dumps([info, excluded], sort_keys=True, ensure_ascii=False).encode()
+    return store, project, hashlib.sha256(identity).digest(), compressed
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "RunAtlas/1"
 
@@ -165,12 +206,15 @@ class Handler(BaseHTTPRequestHandler):
         if os.getenv("RUNATLAS_ACCESS_LOG") == "1":
             super().log_message(fmt, *args)
 
-    def reply(self, body, status=200, mime="application/json", attachment=None, *, activity=None, session=None):
+    def reply(self, body, status=200, mime="application/json", attachment=None, *, activity=None, session=None, decoded_size=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
         self.send_response(status)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if decoded_size is not None:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("X-RunAtlas-Decoded-Length", str(decoded_size))
         if status in (429, 503):
             self.send_header("Retry-After", "1")
         if session is not None:
@@ -190,6 +234,31 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def metric_response(self, project, run, exclude=None):
+        excluded = None if exclude is None else sorted({clean_text(k, 180) for k in exclude})
+        encodings = [part.strip().lower() for part in self.headers.get("Accept-Encoding", "").split(",")]
+        compressed = "gzip" in encodings
+        # Always check access and active-run membership before serving a hit.
+        with self.store.connection(project) as conn:
+            info = get_run(conn, run)
+        cache = self.server.metric_cache
+        key = metric_key(self.store, project, info, excluded, compressed)
+        entry = cache.get(key)
+        if entry is None:
+            detail = self.store.detail(project, run, exclude=excluded or ())
+            # A write may have landed between the metadata check and detail's
+            # snapshot. Only cache under the revision actually read.
+            snapshot = {k: v for k, v in detail.items() if k not in ("series", "omitted")}
+            key = metric_key(self.store, project, snapshot, excluded, compressed)
+            body = json.dumps(detail, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+            decoded_size = None
+            if compressed and len(body) >= 4096:
+                decoded_size = len(body)
+                body = gzip.compress(body, compresslevel=1, mtime=0)
+            entry = body, decoded_size
+            cache.put(key, entry)
+        return self.reply(entry[0], decoded_size=entry[1])
 
     def watch_activity(self, params):
         slots = self.server.guard.streams
@@ -360,13 +429,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.events.notify_activity(project)
                 return self.reply(result, 201)
             case "GET", ["api", "projects", project, "runs", run]:
-                return self.reply(self.store.detail(project, run))
+                return self.metric_response(project, run)
             case "POST", ["api", "projects", project, "runs", run, "series"]:
                 # A large workspace's list of panel names may exceed a URL's length limit.
                 data = self.payload()
                 if set(data) != {"exclude"} or not isinstance(data["exclude"], list):
                     raise ValueError("Expected a list of excluded metrics")
-                return self.reply(self.store.detail(project, run, exclude=data["exclude"]))
+                return self.metric_response(project, run, data["exclude"])
             case "POST", ["api", "projects", project, "runs", run, "log"]:
                 return self.reply(self.store.append(project, run, self.payload(), event=event))
             case "POST", ["api", "projects", project, "runs", run, "checkpoint"]:
@@ -498,6 +567,7 @@ class Dashboard(Activity, ThreadingHTTPServer):
 
     def __init__(self, address, accounts):
         self.accounts = accounts
+        self.metric_cache = MetricCache()
         self.guard = access.Guard(accounts.root.parent)
         self.events = {"owner": self}
         Activity.__init__(self)

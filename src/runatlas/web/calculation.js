@@ -180,6 +180,49 @@ function panelPoints(id,key) {
   return series && Object.hasOwn(series,key) ? series[key] : undefined;
 }
 
+// Formulas always join on absolute steps. Use the same smoothing transform as
+// the source chart, even when the source uses a different horizontal axis.
+const formulaSamples = new WeakMap();
+function formulaInput(id,key,points) {
+  if (!points?.length || !state.panels) return points;
+  let panelKey = key, lineId = id;
+  if (state.groupedMetrics?.get(id)?.has(key)) {
+    for (const [group,definition] of state.multiPanels) {
+      const line = definition.lines.find(item => item.runId === id && item.metric === key);
+      if (line) {
+        panelKey = group;
+        lineId = line.id;
+        break;
+      }
+    }
+  }
+  const panel = state.panels.get(panelKey);
+  const axis = panel?.axes?.axis ?? "step";
+  const relative = axis === "relative";
+  const custom = axis === "epoch" || axis.startsWith("metric:");
+  const coordinates = custom ? coordinatesFor(id,axis) : null;
+  const plotted = custom ? projectX(points,coordinates) : points;
+  if (!plotted.length) return plotted;
+  const opts = effectiveSmoothing(panel,lineId,plotted,relative,state.zoom?.get(panelKey),
+    null,false,panelKey);
+  if (opts.mode === "raw") return points;
+  const samples = traceData(plotted,opts.mode,opts.strength,relative,opts.adaptive?.jump);
+  if (!formulaSamples.has(samples)) {
+    let values;
+    if (custom) {
+      const byX = new Map(samples.data.map(p => [p.x,p.avg]));
+      values = [];
+      let index = -1;
+      for (const [step] of points) {
+        while (index+1 < coordinates.length && coordinates[index+1][0] <= step) index++;
+        if (index >= 0) values.push([step,byX.get(coordinates[index][1])]);
+      }
+    } else values = samples.data.map(p => [p.step,p.avg]);
+    formulaSamples.set(samples,values);
+  }
+  return formulaSamples.get(samples);
+}
+
 // Metric responses replace their arrays. Reuse a derived series only when
 // the expression and every input (including intermediate results) match.
 const calculationSources = new WeakMap();
@@ -197,19 +240,24 @@ function rebuildCalculations() {
   for (const run of selected()) {
     const cache = new Map();
     state.derived.set(run.id,cache);
+    const inputsForRun = new Map();
+    function input(key) {
+      if (!inputsForRun.has(key)) inputsForRun.set(key,formulaInput(run.id,key,resolve(key)));
+      return inputsForRun.get(key);
+    }
     function resolve(key) {
       if (!formulas.has(key)) return panelPoints(run.id,key);
       if (!cache.has(key)) {
         cache.set(key,[]);
         const parsed = formulas.get(key);
         const {expression,inputs} = state.calculations.get(key);
-        const sources = parsed.letters.map(letter => resolve(inputs[letter]));
+        const sources = parsed.letters.map(letter => input(inputs[letter]));
         const old = previous.get(run.id)?.get(key);
         const saved = calculationSources.get(old);
         if (saved?.expression === expression && sources.every((s,i) => s === saved.sources[i])) {
           cache.set(key,old);
         } else {
-          const points = calculatePoints(parsed,inputs,resolve);
+          const points = calculatePoints(parsed,inputs,input);
           calculationSources.set(points,{expression,sources});
           cache.set(key,points);
         }
@@ -280,7 +328,7 @@ function editCalculation(key) {
     const runs = selected(), series = [], panel = state.panels?.get(key);
     let points = 0;
     for (const run of runs) {
-      let raw = calculatePoints(parsed,inputs,source => panelPoints(run.id,source));
+      let raw = calculatePoints(parsed,inputs,source => formulaInput(run.id,source,panelPoints(run.id,source)));
       const axis = panel?.axes?.axis ?? "step";
       const customX = axis === "epoch" || axis.startsWith("metric:");
       if (customX) raw = projectX(raw,coordinatesFor(run.id,axis));
@@ -296,7 +344,7 @@ function editCalculation(key) {
       return clearPreview();
     }
     for (const line of series) {
-      const opts = effectiveSmoothing(panel,line.id,line.points,line.relative);
+      const opts = effectiveSmoothing(panel,line.id,line.points,line.relative,null,null,false,key ?? "");
       Object.assign(line,opts,{label:smoothingLabel(opts),
         samples:traceData(line.points,opts.mode,opts.strength,line.relative,opts.adaptive?.jump)});
     }

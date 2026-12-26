@@ -10,7 +10,7 @@ function chartFilename(title, format) {
 function chartFigure(title, {domain,zoom,series,gaps}, axisLabel, paper = null) {
   const {xMin,xMax,yMin,yMax} = domain;
   const css = getComputedStyle(document.documentElement);
-  const color = key => paper ? ({surface:"#ffffff",grid:"#dddddd"}[key] ?? "#161616") : css.getPropertyValue("--" + key).trim();
+  const color = key => paper ? ({surface:"#ffffff",grid:"#d9dfe5",axis:"#27313a"}[key] ?? "#161616") : css.getPropertyValue("--" + key).trim();
   const font = paper ? '"Times New Roman", Times, serif' : "system-ui, sans-serif";
   const width = paper ? paper.mm * 144 / 25.4 : 960;
   const margin = paper ? 18 : 32, text = [], guides = [], traces = [];
@@ -76,8 +76,13 @@ function chartFigure(title, {domain,zoom,series,gaps}, axisLabel, paper = null) 
   const axis = horizontalScale(xMin,xMax,left,right,gaps,56);
   const {px} = axis;
   const py = value => bottom - (bottom-top)*(value-yMin)/(yMax-yMin);
+  const spine = {ink:color("axis"),weight:1.5};
   for (const [value,s] of yticks) {
-    guides.push({x:left,y:py(value),length:right-left,ink:color("grid"),weight:1});
+    const y = py(value);
+    if (!paper || y < bottom - 1) {
+      guides.push({x:left,y,length:right-left,ink:color("grid"),weight:1,dash:paper ? [4,5] : []});
+    }
+    if (paper) guides.push({...spine,x:left-6,y,length:6});
     label(s,left-12,py(value),14,color("axis"),"end");
   }
   const spacing = Math.max(82, ...[xMin,xMax].map(n=>measure.measureText(tickText(n,xMin,xMax)).width+28));
@@ -88,8 +93,13 @@ function chartFigure(title, {domain,zoom,series,gaps}, axisLabel, paper = null) 
     const pad = measure.measureText(s).width/2 + 6;
     const x = axis.labelX(v,pad,width);
     if (x-pad < last || axis.markers.some(m=>Math.abs(m.x-x)<pad+10)) continue;
+    if (paper) guides.push({...spine,x:px(v),y:bottom,length:0,dy:6});
     label(s,x,bottom+22,14,color("axis"),"middle");
     last = x+pad;
+  }
+  if (paper) {
+    guides.push({...spine,x:left,y:top,length:0,dy:bottom-top});
+    guides.push({...spine,x:left,y:bottom,length:right-left});
   }
   label(axisLabel ?? xTitle("step"),(left+right)/2,bottom+52,15,color("subtle"),"middle");
 
@@ -127,7 +137,7 @@ function chartSVG(fig) {
   node(root,"rect",{width,height,fill:fig.background});
   node(node(root,"clipPath",{id:"plot"}),"rect",fig.area);
   for (const g of fig.guides) {
-    node(root,"line",{x1:g.x,x2:g.x+g.length,y1:g.y,y2:g.y,stroke:g.ink,"stroke-width":g.weight,
+    node(root,"line",{x1:g.x,x2:g.x+g.length,y1:g.y,y2:g.y+(g.dy ?? 0),stroke:g.ink,"stroke-width":g.weight,
       "stroke-dasharray":g.dash?.join(" ") || "none"});
   }
   for (const t of fig.text) {
@@ -154,13 +164,13 @@ function chartCanvas(fig, includeTraces) {
   ctx.fillStyle = fig.background;
   ctx.fillRect(0,0,fig.width,fig.height);
   for (const g of fig.guides) {
-    if (g.dash?.length) {
+    if (g.dy || g.dash?.length) {
       ctx.strokeStyle = g.ink;
       ctx.lineWidth = g.weight;
-      ctx.setLineDash(g.dash);
+      ctx.setLineDash(g.dash ?? []);
       ctx.beginPath();
       ctx.moveTo(g.x,g.y);
-      ctx.lineTo(g.x+g.length,g.y);
+      ctx.lineTo(g.x+g.length,g.y+(g.dy ?? 0));
       ctx.stroke();
       ctx.setLineDash([]);
       continue;
@@ -231,7 +241,7 @@ function paperLabels(fig) {
   for (const g of fig.guides) {
     const rgb = g.ink.match(/[a-f0-9]{2}/gi).map(c=>(parseInt(c,16)/255).toFixed(5)).join(" ");
     commands.push("q "+rgb+" RG "+g.weight+" w ["+(g.dash??[]).join(" ")+"] 0 d "+
-      g.x+" "+g.y+" m "+(g.x+g.length)+" "+g.y+" l S Q");
+      g.x+" "+g.y+" m "+(g.x+g.length)+" "+(g.y+(g.dy ?? 0))+" l S Q");
   }
   for (const t of fig.text) {
     measure.font = t.size+"px "+fig.font;

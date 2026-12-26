@@ -38,13 +38,34 @@ function autoLevel(value) {
   return value >= 1 && value <= 100 ? value : smoothingModes.auto.initial;
 }
 
-function effectiveSmoothing(panel, runId, points, relative = false, range, previous, unchanged = false) {
-  const pref = panel?.runs.get(runId) ?? panel?.base ?? defaultsFor();
+// Share Auto's live-update history between a formula and its source chart.
+// A project switch replaces state.panels, releasing the old history.
+const adaptiveHistory = new WeakMap();
+function defaultPanelSmoothing(key) {
+  // Formula inputs are already smoothed. Apply a second pass only on request.
+  return defaultsFor(key !== undefined && (!key || state.calculations?.has(key)) ? "raw" : "auto");
+}
+
+function effectiveSmoothing(panel, runId, points, relative = false, range, previous, unchanged = false, key) {
+  const pref = panel?.runs.get(runId) ?? panel?.base ?? defaultPanelSmoothing(key);
   if (pref.mode !== "auto") return {...pref,original:pref.mode !== "raw" && pref.original};
   const bounds = range ?? panel?.axes ?? {};
+  let history;
+  if (key !== undefined && state.panels && state.tab !== "gpu") {
+    if (!adaptiveHistory.has(state.panels)) adaptiveHistory.set(state.panels,new Map());
+    const charts = adaptiveHistory.get(state.panels);
+    if (!charts.has(key)) charts.set(key,new Map());
+    history = charts.get(key);
+    const last = history.get(runId);
+    if (last) {
+      unchanged = last.points.deref() === points && last.relative === relative;
+      previous = last.adaptive;
+    }
+  }
   const cached = unchanged && previous && previous.low === (bounds.xMin ?? -Infinity) &&
     previous.high === (bounds.xMax ?? Infinity);
   const adaptive = cached ? previous : adaptiveEMA(points,relative,bounds,previous);
+  if (history && !cached) history.set(runId,{points:new WeakRef(points),relative,adaptive});
   // Scale the EMA decay time after reading the cached estimate. Each 25
   // slider units doubles the time, without changing the noise or jump tests.
   const level = autoLevel(pref.strength);
@@ -228,7 +249,7 @@ function editPanel(key, initialRun = "") {
     });
   };
   modeBreak.onchange = start.oninput = end.oninput = () => { axisPreview = true; syncAxes(); };
-  const inherited = () => (scope.value && draft.base) || defaultsFor();
+  const inherited = () => (scope.value && draft.base) || defaultPanelSmoothing(key);
   const custom = () => scope.value ? draft.runs.get(scope.value) : draft.base;
   const active = () => custom() ?? inherited();
   const colorTarget = () => scope.value || (runs.length === 1 ? runs[0].id : "");
@@ -286,8 +307,8 @@ function editPanel(key, initialRun = "") {
       input.nextElementSibling.value = text;
       input.setAttribute("aria-valuetext",text);
     }
-    $("stroke-reset").disabled = !draft.strokes.has(scope.value);
-    $("stroke-reset").title = tr(scope.value ? "strokeFollow" : "strokeDefaults");
+    $("stroke-reset").disabled = draft.strokes.size === 0;
+    $("stroke-reset").title = tr("strokeDefaults");
   }
   for (const input of strokeInputs) input.oninput = () => {
     draft.strokes.set(scope.value,{...draft.strokes.get(scope.value),[input.dataset.stroke]:input.valueAsNumber});
@@ -297,12 +318,17 @@ function editPanel(key, initialRun = "") {
     preview();
   };
   $("stroke-reset").onclick = () => {
-    draft.strokes.delete(scope.value);
+    draft.strokes.clear();
+    scope.value = "";
     commit();
     sync();
   };
   function sync() {
     syncStroke();
+    runs.forEach((run,index) => {
+      const color = combined ? lineColor(run.runId) : draft.colors.get(run.id) ?? lineColor(run.id);
+      setCurveColor(scope.options[index + 1],color);
+    });
     const pref = active();
     const spec = smoothingModes[pref.mode];
     const single = Boolean(scope.value);

@@ -189,7 +189,7 @@
           </button>
           <button id="open-storage" class="soft" data-tip="storage" data-aria="storage" data-icon="storage" aria-haspopup="dialog"><span data-i18n="storage"></span></button>
           <button id="open-export" class="soft" data-tip="exportData" data-aria="exportData" data-icon="download" aria-haspopup="dialog"><span data-i18n="exportData"></span></button>
-          <button id="open-run" class="action" data-tip="openRun" data-icon="arrow" data-i18n="openRun">Open run</button>
+          <button id="open-run" class="action" aria-haspopup="menu" aria-expanded="false" data-icon="down" data-i18n="openRun">Open run</button>
         </div>
         <section id="run-view" hidden>
           <div class="row namebar">
@@ -521,7 +521,7 @@
             <section class="stroke-controls">
               <div class="row">
                 <strong data-i18n="lineStyle">Line style</strong><div class="spacer"></div>
-                <button type="button" id="stroke-reset" data-icon="reset" disabled><span data-i18n="strokeReset">Reset</span></button>
+                <button type="button" id="stroke-reset" data-icon="reset" disabled><span data-i18n="strokeReset">Reset all</span></button>
               </div>
               <label><span data-i18n="lineWidth">Width</span><input type="range" data-stroke="width" min="0.5" max="6" step="0.5"><output></output></label>
               <label><span data-i18n="lineOpacity">Opacity</span><input type="range" data-stroke="opacity" min="0" max="100"><output></output></label>

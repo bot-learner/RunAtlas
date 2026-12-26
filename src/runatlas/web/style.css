@@ -78,6 +78,7 @@ svg {flex:none;width:17px;height:17px;stroke:currentColor;fill:none;stroke-width
 .action:hover {color:white;background:#056476}
 .action svg {width:15px}
 #open-run {flex-direction:row-reverse}
+.run-picker .stat i {width:10px;height:10px;border-radius:50%}
 #open-export,#open-storage {gap:6px;padding:6px 10px;background:var(--surface);border:1px solid var(--border)}
 #open-export:hover,#open-storage:hover {background:var(--control)}
 #open-export svg,#open-storage svg {width:15px}
@@ -176,8 +177,8 @@ header,header option {background:#141517;color:var(--ink)}
 #rail .active {background:var(--tint);color:var(--blue);font-weight:600}
 .open-about svg {fill:currentColor;stroke:none}
 @media(min-width:761px) {
-  #rail .open-about {position:relative;margin-top:auto}
-  #rail .open-about::before {content:"";position:absolute;top:-2px;width:60%;height:1px;background:var(--line)}
+  #rail .open-about {position:relative;margin-top:24px}
+  #rail .open-about::before {content:"";position:absolute;top:-14px;width:60%;height:1px;background:var(--line)}
 }
 #rail .open-about:hover {color:var(--strong)}
 #rail .open-about:hover svg {color:#e5a209}
