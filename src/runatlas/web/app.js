@@ -589,7 +589,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   const left = el("div","row card-actions"), right = el("div","row card-actions");
   const calc = state.calculations.get(key);
   head.append(left,el("h3", "", panelName(key)),right);
-  if (!preview) right.append(button(tr("removePanel"),"icon hide-panel",()=>hidePanel(key,root),"trash"));
+  if (!preview && !state.focus) right.append(button(tr("removePanel"),"icon hide-panel",()=>hidePanel(key,root),"trash"));
   if (calc && !preview) {
     root.classList.add("computed");
     const fx = button(tr("editFormula"),"icon formula-button",()=>editCalculation(key));

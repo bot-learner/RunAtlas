@@ -7,7 +7,7 @@ function hiddenInView() {
 
 function syncHiddenButton() {
   const open = $("open-hidden"), count = hiddenInView().size;
-  open.hidden = !count || !["workspace","charts","gpu"].includes(state.tab);
+  open.hidden = !count || Boolean(state.focus) || state.tab !== "workspace";
   open.querySelector(".count").textContent = count;
   open.setAttribute("aria-label",tr("hiddenPanels") + " (" + count + ")");
 }
@@ -292,5 +292,7 @@ function openHiddenPanels() {
 
 function hiddenEmpty() {
   const box = empty(tr("allPanelsHidden"),tr("hiddenHelp"));
-  box.append(button(tr("hiddenPanels"),"action",openHiddenPanels,"archive"));
+  if (state.focus) {
+    box.append(button(tr("restoreAll"),"action",() => restorePanels([...hiddenInView()]),"restore"));
+  } else box.append(button(tr("hiddenPanels"),"action",openHiddenPanels,"archive"));
 }

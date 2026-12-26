@@ -306,7 +306,7 @@ function editCalculation(key) {
   expression.value = existing?.expression ?? (inputs.B ? "A + B" : "A");
   $("calc-title").textContent = tr(existing ? "editFormula" : "addPanel");
   save.textContent = tr(existing ? "save" : "addPanel");
-  remove.hidden = !existing;
+  remove.hidden = !existing || Boolean(state.focus);
   let previewChart, frame;
   function clearPreview() {
     previewChart?.dispose();

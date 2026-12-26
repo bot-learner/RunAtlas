@@ -116,7 +116,19 @@ function showLogs(content, path) {
     following = false;
     follow.classList.remove("active");
   }
+  let revealLatest = true;
+  function alignTail() {
+    if (!following || !rows.length || !root.isConnected) return;
+    consoleBox.scrollTop = consoleBox.scrollHeight;
+    previousTop = consoleBox.scrollTop;
+    syncPaging();
+  }
+  // A change in width or font can rewrap the last lines after the first paint.
+  const observer = new ResizeObserver(alignTail);
+  observer.observe(consoleBox);
+  document.fonts.ready.then(alignTail);
   function latest() {
+    revealLatest = true;
     pending?.abort();
     following = true;
     follow.classList.add("active");
@@ -201,8 +213,16 @@ function showLogs(content, path) {
         }
         consoleBox.append(blank);
       }
-      consoleBox.scrollTop = consoleBox.scrollHeight;
-      previousTop = consoleBox.scrollTop;
+      alignTail();
+      if (revealLatest && rows.length) {
+        revealLatest = false;
+        requestAnimationFrame(() => {
+          if (!following || !root.isConnected || !rows.length) return;
+          alignTail();
+          consoleBox.lastElementChild.scrollIntoView({block:"nearest",inline:"nearest"});
+          previousTop = consoleBox.scrollTop;
+        });
+      }
     } catch (e) {
       if (!request.signal.aborted) error.textContent = e.message;
     } finally {
@@ -214,7 +234,11 @@ function showLogs(content, path) {
     }
   }
   latest();
-  disposers.push(() => { clearTimeout(timer); pending?.abort(); });
+  disposers.push(() => {
+    clearTimeout(timer);
+    observer.disconnect();
+    pending?.abort();
+  });
 }
 
 function bytes(n) {
