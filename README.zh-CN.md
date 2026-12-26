@@ -39,8 +39,6 @@ python -m pip install --upgrade runatlas
 runatlas serve --background
 ```
 
-> **试用开发版** · 本地切换到 `dev` 分支后，在仓库根目录运行 `python -m pip install -e .`，再启动看板。
-
 打开[本地看板](http://127.0.0.1:5093/)。运行 `runatlas demo --steps 20` 查看示例曲线，也可以[记录自己的指标](#使用示例)。数据默认保存在 `./runatlas_data/`，运行 `runatlas stop` 停止服务后仍会保留。
 
 > **用 Codex 写代码？** [安装 RunAtlas 技能](#安装-ai-技能可选)后，直接告诉它要记录什么，它会选择合适的 API 并修改训练脚本。
@@ -79,7 +77,7 @@ with runatlas.init(project="vision-demo", name="Baseline") as run:
 
 ## 安装 AI 技能（可选）
 
-Python 安装包内附技能说明、参考文档和检查脚本。
+使用 0.9.0 时，将对应版本源码或部署 ZIP 中的 `skills/runatlas` 复制到项目的 `.agents/skills/runatlas/`。支持 `runatlas skill` 的开发版还可以离线安装。
 
 ```bash
 # 在项目根目录或要启用技能的子目录运行
@@ -90,8 +88,6 @@ runatlas skill install --global
 ```
 
 也可以用 `--project-dir PATH` 指定一个已有目录。安装命令支持离线使用，会打印 `.agents/skills/runatlas/` 的实际路径。默认保留已有版本，需要替换时加 `--force`。
-
-如果当前版本还没有 `runatlas skill`，可以安装更新的构建包，或从对应版本的源码、部署 ZIP 中把 `skills/runatlas` 复制到目标的 `.agents/skills/` 目录。
 
 打开新的 Codex 会话，在请求中提到 `$runatlas` 即可。
 
@@ -107,12 +103,25 @@ RunAtlas 是一个独立项目，界面设计借鉴了 [Weights & Biases 的工�
 
 RunAtlas 采用 [MIT 许可证](LICENSE)。
 
-## 最近更新
+## 升级到最新稳定版
 
-以下功能已加入 `dev` 分支，尚未正式发布。
+使用 pip 安装并在后台运行看板时，请在原来的 Python 环境和启动目录执行以下命令。可用 `runatlas --version` 核对安装结果。
 
-- **12 月 26 日** · 公式随输入曲线的平滑设置更新，论文插图增加轴线和刻度。多实验指标加载提速，日志上翻时按需加载。
-- **12 月 25 日** · 可为整张图或单个实验调节 Auto 平滑强度。
-- **12 月 24 日** · GPU 采样支持压缩存储，新增 `runatlas skill install` 离线安装命令。
+```bash
+runatlas stop
+python -m pip install --upgrade runatlas
+runatlas --version
+runatlas serve --background
+```
 
-[查看完整更新日志 →](CHANGELOG.md#中文)
+如果使用自定义端口，停止和启动时都加上原来的 `--port` 参数。启动时沿用原来的 `--data-dir`，即可继续查看已有实验。
+
+## 最近三个正式版本
+
+| 版本 | 主要更新 |
+| --- | --- |
+| [0.9.0](https://pypi.org/project/runatlas/0.9.0/) | 新增多种子统计、实验对比和交互式离线 HTML 报告。图表支持自适应平滑、独立横轴和断轴。 |
+| [0.8.4](https://pypi.org/project/runatlas/0.8.4/) | 同一张图可用不同线型叠加最多六个同量纲指标。从单个实验返回时优先显示缓存的工作区。 |
+| [0.8.3](https://pypi.org/project/runatlas/0.8.3/) | 自动显示新实验，即时保存备注，默认采集终端输出。计算面板随训练数据更新。 |
+
+[查看完整版本更新日志 →](CHANGELOG.md#中文)

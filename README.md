@@ -39,8 +39,6 @@ python -m pip install --upgrade runatlas
 runatlas serve --background
 ```
 
-> **Try the development build** · Check out `dev` locally, run `python -m pip install -e .` from the repository root, then start the dashboard.
-
 Open [your dashboard](http://127.0.0.1:5093/). To see your first curves, run `runatlas demo --steps 20` or [log your own metrics](#example). Data stays in `./runatlas_data/` by default, even after you stop the server with `runatlas stop`.
 
 > **Using Codex?** [Install the RunAtlas skill](#install-the-ai-skill-optional) and describe what you want to track. Codex can choose the API calls and edit your training loop for you.
@@ -79,7 +77,7 @@ Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the 
 
 ## Install the AI skill (optional)
 
-The Python package includes the Skill instructions, reference docs and helper scripts.
+For 0.9.0, copy `skills/runatlas` from the matching source tree or deployment ZIP to `.agents/skills/runatlas/` in your project. Development builds that include `runatlas skill` also support offline installation.
 
 ```bash
 # Run from the project or subfolder where you want the skill available.
@@ -90,8 +88,6 @@ runatlas skill install --global
 ```
 
 Use `--project-dir PATH` to install into a specific existing directory. The installer prints the destination under `.agents/skills/runatlas/` and preserves an existing copy unless you pass `--force`. It works offline.
-
-If your installed version lacks `runatlas skill`, install a newer build or copy `skills/runatlas` from the matching source or deployment ZIP into the desired `.agents/skills/` directory.
 
 Start a new Codex session and mention `$runatlas` in your request.
 
@@ -107,12 +103,25 @@ Thanks to [OpenAI Codex](https://openai.com/codex/) for helping develop, test, a
 
 RunAtlas is released under the [MIT License](LICENSE).
 
-## Recent updates
+## Upgrade to the latest stable release
 
-These changes are available on `dev` ahead of the next release.
+For a pip installation with a background dashboard, run these commands in the same Python environment and directory you used to start RunAtlas. Check the installed version with `runatlas --version`.
 
-- **Dec 26** · Formulas follow input smoothing, publication figures gain axes and ticks, multi-run metrics load faster, and logs load on demand as you scroll up.
-- **Dec 25** · Adjust Auto smoothing strength for a whole panel or a single run.
-- **Dec 24** · Save space with GPU sample compression and install the bundled Codex skill offline with `runatlas skill install`.
+```bash
+runatlas stop
+python -m pip install --upgrade runatlas
+runatlas --version
+runatlas serve --background
+```
+
+If you use a custom port, pass the same `--port` to both `stop` and `serve`. Reuse your original `--data-dir` when starting the dashboard to keep your existing projects in view.
+
+## Latest three stable releases
+
+| Version | Highlights |
+| --- | --- |
+| [0.9.0](https://pypi.org/project/runatlas/0.9.0/) | Compare runs, aggregate results across seeds, and export interactive offline HTML reports. Charts gain adaptive smoothing, independent X axes, and axis breaks. |
+| [0.8.4](https://pypi.org/project/runatlas/0.8.4/) | Overlay up to six metrics with matching units using distinct line styles. Returning from a run restores the cached workspace first. |
+| [0.8.3](https://pypi.org/project/runatlas/0.8.3/) | Show new runs automatically, save notes immediately, and capture console output by default. Calculated panels follow live metrics. |
 
 [View the full changelog →](CHANGELOG.md#english)
