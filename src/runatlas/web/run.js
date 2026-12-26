@@ -59,13 +59,21 @@ async function downloadFile(path, filename) {
 function showLogs(content, path) {
   const root = el("section", "logs");
   root.dataset.path = path;
-  root.reload = force => (force || following) ? load() : undefined;
+  const pageSize = 100;
+  // Navigation also refreshes project metadata immediately after mounting.
+  let initialRead = true;
+  root.reload = force => {
+    const mounted = initialRead;
+    initialRead = false;
+    if (following && !pending && !(mounted && force && rows.length)) return load();
+  };
   const bar = el("div", "row resource-bar");
   const consoleBox = el("div", "console");
   const count = el("span", "caption");
   const paging = el("div", "row paging");
   const error = el("p", "error");
-  let rows = [], query = "", stream = "", before = 0, timer, ticket = 0, following = true;
+  let rows = [], query = "", stream = "", timer, following = true;
+  let pending = null, hasOlder = false, previousTop = 0;
   const times = selectBox("timestamps", {show:"showTimes",hide:"hideTimes"},
     value => consoleBox.classList.toggle("no-times",value === "hide"));
   const filter = selectBox("stream", {"":"allStreams",stdout:null,stderr:null,import:"imported"},
@@ -85,12 +93,12 @@ function showLogs(content, path) {
       setTimeout(() => copy.replaceChildren(icon("copy")), 1200);
     } catch { error.textContent = tr("copyFailed"); }
   }, "copy");
-  const pages = [];
   const older = resourceButton("older", "soft", () => {
-    if (rows.length) { pages.push(before); before = rows[0].line; pause(); load(); }
+    if (!hasOlder || consoleBox.scrollTop > 120) consoleBox.scrollBy(0,-consoleBox.clientHeight);
+    else loadEarlier(true);
   }, "back");
   const newer = resourceButton("newer", "soft", () => {
-    if (pages.length) { before = pages.pop(); load(); }
+    consoleBox.scrollBy(0,consoleBox.clientHeight);
   }, "arrow");
   const last = resourceButton("latest", "soft", latest, "down");
   bar.append(times, filter, search, follow, copy, resourceButton("downloadLogs", "icon soft",
@@ -109,24 +117,67 @@ function showLogs(content, path) {
     follow.classList.remove("active");
   }
   function latest() {
-    pages.length = 0;
-    before = 0;
+    pending?.abort();
     following = true;
     follow.classList.add("active");
+    hasOlder = false;
+    rows = [];
+    previousTop = 0;
+    consoleBox.replaceChildren();
+    syncPaging();
+    lineCount();
     load();
   }
+  function syncPaging() {
+    older.disabled = !hasOlder && consoleBox.scrollTop <= 1;
+    newer.disabled = consoleBox.scrollTop + consoleBox.clientHeight >= consoleBox.scrollHeight - 1;
+  }
+  function loadEarlier(manual = false) {
+    if (!hasOlder || !rows.length || pending) return;
+    pause();
+    load(rows[0].line,manual);
+  }
   consoleBox.onscroll = () => {
-    if (consoleBox.scrollTop + consoleBox.clientHeight < consoleBox.scrollHeight - 36) pause();
+    const up = consoleBox.scrollTop < previousTop;
+    previousTop = consoleBox.scrollTop;
+    if (up && consoleBox.scrollTop + consoleBox.clientHeight < consoleBox.scrollHeight - 36) {
+      pause();
+    }
+    syncPaging();
+    if (up && consoleBox.scrollTop <= 120) loadEarlier();
   };
-  async function load() {
-    const mine = ++ticket;
-    const params = new URLSearchParams({q:query, stream});
-    if (before) params.set("before",before);
+  function logRow(r) {
+    const row = el("div", "logline " + r.stream);
+    const d = new Date(r.timestamp * 1000);
+    const timestamp = d.toLocaleDateString("sv-SE") + " " + d.toTimeString().slice(0,8);
+    row.append(el("span", "lineno", r.line), el("time", "", r.stream === "import" ? "—" : timestamp),
+               el("span","stream",r.stream), el("span","output",r.message));
+    return row;
+  }
+  async function load(before = null, manual = false) {
+    const request = new AbortController();
+    pending = request;
+    const params = new URLSearchParams({q:query, stream, limit:pageSize});
+    if (before !== null) params.set("before",before);
     try {
-      const result = await api(path + "/logs?" + params);
-      if (ticket !== mine || !root.isConnected) return;
+      const response = await apiResponse(path + "/logs?" + params,null,"GET",request.signal);
+      const result = await response.json();
+      if (request.signal.aborted || !root.isConnected) return;
       error.textContent = "";
-      newer.disabled = !pages.length;
+      if (before !== null) {
+        const height = consoleBox.scrollHeight, top = consoleBox.scrollTop;
+        hasOlder = result.older && result.rows.length > 0;
+        consoleBox.prepend(...result.rows.map(logRow));
+        rows = result.rows.concat(rows);
+        // Preserve the same visible line even for wrapped messages.
+        consoleBox.scrollTop = top + consoleBox.scrollHeight - height -
+          (manual ? consoleBox.clientHeight : 0);
+        previousTop = consoleBox.scrollTop;
+        lineCount();
+        return;
+      }
+      if (!following && rows.length) return;
+      hasOlder = result.older;
       // Console lines are append-only. During live tailing, keep the
       // overlapping suffix of the previous page, including its DOM nodes.
       const offset = rows.findIndex(r => r.line === result.rows[0]?.line);
@@ -137,16 +188,8 @@ function showLogs(content, path) {
         for (let i = 0; i < offset; i++) consoleBox.firstChild.remove();
       } else consoleBox.replaceChildren();
       rows = result.rows;
-      older.disabled = !result.older;
       lineCount();
-      consoleBox.append(...rows.slice(keep).map(r => {
-        const row = el("div", "logline " + r.stream);
-        const d = new Date(r.timestamp * 1000);
-        const timestamp = d.toLocaleDateString("sv-SE") + " " + d.toTimeString().slice(0,8);
-        row.append(el("span", "lineno", r.line), el("time", "", r.stream === "import" ? "—" : timestamp),
-                   el("span","stream",r.stream), el("span","output",r.message));
-        return row;
-      }));
+      consoleBox.append(...rows.slice(keep).map(logRow));
       if (!rows.length) {
         const blank = el("div","no-logs");
         blank.dataset.i18n = query || stream ? "noMatches" : "noLogs";
@@ -158,11 +201,20 @@ function showLogs(content, path) {
         }
         consoleBox.append(blank);
       }
-      consoleBox.scrollTop = following ? consoleBox.scrollHeight : 0;
-    } catch (e) { error.textContent = e.message; }
+      consoleBox.scrollTop = consoleBox.scrollHeight;
+      previousTop = consoleBox.scrollTop;
+    } catch (e) {
+      if (!request.signal.aborted) error.textContent = e.message;
+    } finally {
+      if (pending === request) {
+        pending = null;
+        syncPaging();
+        if (!request.signal.aborted && !following && before === null && consoleBox.scrollTop <= 120) loadEarlier();
+      }
+    }
   }
   latest();
-  disposers.push(() => { clearTimeout(timer); ticket++; });
+  disposers.push(() => { clearTimeout(timer); pending?.abort(); });
 }
 
 function bytes(n) {
