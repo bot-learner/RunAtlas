@@ -157,3 +157,16 @@ test("axis demo compares identical observations at two separated step ranges",as
     assert.deepEqual(a.map(([x])=>x),Array.from({length:10},(_,i)=>(id==="late"?3665:1717)+i));
   }
 });
+
+test("demo provides a simulated storage path and paginates console history",async()=>{
+  const {json,advance}=visitor();
+  advance(500);
+  await json(catalog);
+  assert.equal((await json(project+"/storage")).database_path,"/demo/runatlas_data/image-classification/runatlas.sqlite3");
+  const latest=await json(cosine+"/logs?limit=100");
+  assert.equal(latest.rows.length,100);
+  assert.equal(latest.older,true);
+  const earlier=await json(cosine+"/logs?limit=30&before="+latest.rows[0].line);
+  assert.equal(earlier.rows.length,30);
+  assert.equal(earlier.rows.at(-1).line,latest.rows[0].line-1);
+});

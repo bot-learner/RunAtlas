@@ -1,6 +1,7 @@
 """Build a static, subpath-safe RunAtlas demo using only the standard library."""
 
 import argparse
+import hashlib
 import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -56,6 +57,19 @@ def render(out):
                         '  <script type="module" src="./demo.js"></script>')
     if './demo.js' not in page or './storage.js' not in page:
         raise ValueError("Check the demo script order against index.html")
+    # Refresh the full asset graph together, including module imports and lazy app.js.
+    digest = hashlib.sha256(page.encode())
+    for asset in sorted(out.iterdir()):
+        digest.update(asset.name.encode())
+        digest.update(asset.read_bytes())
+    revision = "?v=" + digest.hexdigest()[:12]
+    page = re.sub(r'(?:src|href)="\./[\w.-]+\.(?:js|css|svg)(?=")', lambda m: m[0] + revision, page)
+    for name in DEMO_FILES:
+        if name.endswith(".js"):
+            path = out / name
+            js = re.sub(r'(?m)(?:^import .*? from |new URL\()"\./[\w.-]+\.js(?=")',
+                        lambda m: m[0] + revision, path.read_text(encoding="utf-8"))
+            path.write_text(js, encoding="utf-8")
     (out / "index.html").write_text(page, encoding="utf-8")
 
 

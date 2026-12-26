@@ -122,7 +122,8 @@ export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) 
     if (action === "metric-keys") {
       return json(Object.fromEntries(runs.map(run=>[run.id,Object.keys(metricsFor(run).series)])));
     }
-    if (action === "storage") return json(storageReport(all));
+    if (action === "storage") return json({...storageReport(all),
+      database_path:`/demo/runatlas_data/${key}/runatlas.sqlite3`});
     if (action === "trash" && method === "GET") return json({runs:all.filter(r => r.deleted_at)});
     if (method === "POST" && ["trash","restore"].includes(action)) {
       for (const run of all.filter(r => body.runs.includes(r.id))) {
@@ -173,7 +174,9 @@ export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) 
       const before = Number(query.get("before")) || Infinity;
       const rows = logRows(run).filter(r => r.line < before && (!stream || r.stream === stream)
         && r.message.toLowerCase().includes(q));
-      return json({rows:rows.slice(-200),older:rows.length > 200});
+      const limit = Number(query.get("limit") ?? 400);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid page size");
+      return json({rows:rows.slice(-limit),older:rows.length > limit});
     }
     if (tail === "metrics.csv") {
       return new Response(csv([metricsFor(run)],false), {headers:{"Content-Type":"text/csv"}});
