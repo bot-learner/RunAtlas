@@ -507,7 +507,11 @@
             <label for="panel-mode" data-i18n="smoothing">Smoothing</label>
             <select id="panel-mode"></select>
             <div id="panel-strength">
-              <label for="panel-number" id="panel-parameter" data-i18n="weight">Weight</label>
+              <div class="row">
+                <label for="panel-number" id="panel-parameter" data-i18n="weight">Weight</label>
+                <div class="spacer"></div>
+                <button type="button" id="auto-reset" data-icon="reset" hidden><span data-i18n="autoReset">Reset</span></button>
+              </div>
               <div class="row">
                 <input type="range" id="panel-slider" aria-labelledby="panel-parameter">
                 <input type="number" id="panel-number" required>

@@ -464,6 +464,8 @@ const messages = {
   // Smoothing editor
   smoothing: ["Smoothing","平滑","平滑","平滑化"],
   strength: ["Smoothing strength","平滑强度","平滑強度","平滑化の強さ"],
+  autoReset: ["Reset","重置","重設","リセット"],
+  autoResetHelp: ["Reset Auto smoothing strength to {n}","将自动平滑强度恢复为 {n}","將自動平滑強度還原為 {n}","自動平滑化の強さを {n} に戻す"],
   strokeReset: ["Reset all","全部重置","全部重設","すべてリセット"],
   strokeDefaults: ["Restore default width and opacities for every curve in this panel.","恢复本图所有曲线的默认线宽、曲线不透明度和原始曲线不透明度。","還原本圖所有曲線的預設線寬與兩項不透明度。","このグラフの全曲線の線幅と両方の不透明度を初期値に戻します。"],
   lineStyle: ["Line style","线条样式","線條樣式","線のスタイル"],

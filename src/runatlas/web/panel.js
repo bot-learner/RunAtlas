@@ -323,8 +323,21 @@ function editPanel(key, initialRun = "") {
     commit();
     sync();
   };
+  const autoReset = $("auto-reset");
+  function syncAutoReset(pref) {
+    autoReset.hidden = pref.mode !== "auto";
+    autoReset.disabled = autoLevel(pref.strength) === smoothingModes.auto.initial;
+    autoReset.title = tr("autoResetHelp", {n:smoothingModes.auto.initial});
+    autoReset.setAttribute("aria-label", autoReset.title);
+  }
+  autoReset.onclick = () => {
+    const parent = inherited();
+    update(parent.mode === "auto" && autoLevel(parent.strength) === smoothingModes.auto.initial
+      ? null : defaultsFor("auto"));
+  };
   function sync() {
     syncStroke();
+    syncAutoReset(active());
     runs.forEach((run,index) => {
       const color = combined ? lineColor(run.runId) : draft.colors.get(run.id) ?? lineColor(run.id);
       setCurveColor(scope.options[index + 1],color);
@@ -368,6 +381,7 @@ function editPanel(key, initialRun = "") {
     else draft.runs.delete(scope.value);
     commit();
     if (input) {
+      syncAutoReset(pref);
       mode.value = pref.mode;
       if (input === number) slider.value = number.value;
       else number.value = input.valueAsNumber.toFixed(weighted(pref.mode) ? 2 : 0);
