@@ -13,7 +13,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 from .system.provenance import capture, redact, sanitize
 from .delivery import RateLimited, Unavailable, outbox, transmit
 from .connection import resolve
-from .storage import STATUSES, checked_panels, identifier
+from .storage import STATUSES, checked_panel_notes, checked_panels, identifier
 
 
 _active = []
@@ -230,7 +230,7 @@ class Run:
 def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=None,
          resume=False, url=None, token=None, timeout=10, console=True,
          metadata=None, capture_environment=True, imported=False, gpu_interval=None, mode=None,
-         panels=None, group=None, seed=None, capture_dependencies=True, capture_command=True,
+         panels=None, panel_notes=None, group=None, seed=None, capture_dependencies=True, capture_command=True,
          redact_keys=()):
     """Create a run. Live runs capture Python stdout/stderr and system metadata by default.
 
@@ -240,7 +240,8 @@ def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=No
     those fields. redact_keys adds sensitive argument, config and log names.
     Use group and seed to compare independent replicas. Use e.g.
     panels={"Loss": ["train/loss", "val/loss"]} for up to six same-unit
-    metrics per panel. List order selects line patterns. Colors follow runs.
+    metrics per panel. panel_notes maps metric names or grouped panel titles
+    to short descriptions shown only in the expanded panel. List order selects line patterns. Colors follow runs.
     """
     if resume and not run_id:
         raise ValueError("resume=True needs run_id")
@@ -255,6 +256,13 @@ def init(project=None, name=None, *, config=None, tags=None, notes="", run_id=No
         info.update(metadata)
     if panels is not None:
         info["panels"] = checked_panels(panels)
+    if panel_notes is not None:
+        info["panel_notes"] = checked_panel_notes(panel_notes)
+    if "panel_notes" in info and not imported:
+        info["panel_notes"] = checked_panel_notes({
+            key: redact(text, redact_keys)
+            for key, text in checked_panel_notes(info["panel_notes"]).items()
+        })
     if group is not None:
         info["group"] = group
     if seed is not None:

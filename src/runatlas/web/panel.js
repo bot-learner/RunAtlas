@@ -104,6 +104,63 @@ function validRange(low, high) {
   return low === undefined || high === undefined || (low < high && Number.isFinite(high - low));
 }
 
+function setupPanelNote(key, series) {
+  const input = $("panel-note"), reset = $("panel-note-reset"), status = $("panel-note-status");
+  const gpu = state.tab === "gpu";
+  const title = (!gpu && state.multiPanels?.get(key)?.title) || key;
+  const ids = new Set(series.map(line => line.runId));
+  const defaults = new Set();
+  for (const run of selected()) {
+    const value = run.metadata?.panel_notes?.[title];
+    if ((gpu || ids.has(run.id)) && typeof value === "string") defaults.add(value);
+  }
+  // Avoid attributing one run's explanation to runs with conflicting definitions.
+  const fallback = defaults.size === 1 ? [...defaults][0] : "";
+  const storage = storageKey("panel-note:" + (gpu ? "gpu:" : "metric:") + key);
+  const toggle = $("panel-note-toggle"), fields = $("panel-note-fields");
+  function caption() {
+    $("panel-note-caption").textContent = input.value.trim() || tr("addNotes");
+    toggle.title = tr("panelNote");
+  }
+  toggle.onclick = () => fields.showModal();
+  $("panel-note-done").onclick = () => fields.close();
+  input.onkeydown = event => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      $("panel-note-done").click();
+    }
+  };
+  function update(local) {
+    reset.hidden = local === null;
+    status.textContent = tr("noteLocal");
+  }
+  try {
+    const local = localStorage.getItem(storage);
+    input.value = local ?? fallback;
+    update(local);
+  } catch {
+    input.value = fallback;
+    reset.hidden = true;
+    status.textContent = tr("noteFailed");
+  }
+  caption();
+  input.oninput = () => {
+    caption();
+    try {
+      localStorage.setItem(storage, input.value);
+      update(input.value);
+    } catch { status.textContent = tr("noteFailed"); }
+  };
+  reset.onclick = () => {
+    try {
+      localStorage.removeItem(storage);
+      input.value = fallback;
+      update(null);
+      caption();
+    } catch { status.textContent = tr("noteFailed"); }
+  };
+}
+
 function editPanel(key, initialRun = "") {
   const dialog = $("panel-editor"), scope = $("panel-scope"), mode = $("panel-mode");
   const slider = $("panel-slider"), number = $("panel-number"), original = $("panel-original");
@@ -132,6 +189,7 @@ function editPanel(key, initialRun = "") {
   const draft = panelDraft(currentPanel);
   const combined = state.tab !== "gpu" && state.multiPanels?.has(key);
   const runs = seriesFor(key,{...draft,axes:{}});
+  setupPanelNote(key,runs);
   const axis = $("panel-axis"), modeBreak = $("panel-break");
   // Keep the reading delay independent of animation settings. CSS holds the
   // help open while the picker owns the pointer, even outside the label.
@@ -287,6 +345,9 @@ function editPanel(key, initialRun = "") {
         scope.value = id;
         sync();
       }});
+      const note = $("panel-note-box");
+      panel.root.querySelector(".card-head").after(note);
+      note.hidden = false;
       $("panel-preview").replaceChildren(panel.root);
     });
   }
@@ -338,10 +399,18 @@ function editPanel(key, initialRun = "") {
   function sync() {
     syncStroke();
     syncAutoReset(active());
+    const swatches = new Map();
     runs.forEach((run,index) => {
       const color = combined ? lineColor(run.runId) : draft.colors.get(run.id) ?? lineColor(run.id);
       setCurveColor(scope.options[index + 1],color);
+      swatches.set(combined ? run.runId : run.id,color);
     });
+    const colors = [...swatches.values()];
+    for (const theme of ["light","dark"]) {
+      const fill = scopeGradient(colors,theme);
+      scope.style.setProperty("--scope-" + theme,fill);
+    }
+    scope.classList.toggle("show-gradient", !scope.value && colors.length > 1);
     const pref = active();
     const spec = smoothingModes[pref.mode];
     const single = Boolean(scope.value);
@@ -421,6 +490,9 @@ function editPanel(key, initialRun = "") {
     revision++;
     cancelAnimationFrame(frame);
     panel?.dispose();
+    $("panel-note-fields").close();
+    $("panel-note-box").hidden = true;
+    $("panel-preview").after($("panel-note-box"));
     $("panel-preview").replaceChildren();
   };
   dialog.showModal();

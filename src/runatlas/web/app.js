@@ -1425,8 +1425,63 @@ for (const item of railTabs) item.onclick = () => {
   else navigate(item.dataset.projectTab);
 };
 $("about-title").append(document.querySelector(".brand .version-badge").cloneNode(true));
+function animateAboutTraces(dialog) {
+  if (reducedMotion()) return;
+  const svg = dialog.querySelector(".about-traces");
+  const [blue,glow,gold] = svg.querySelectorAll("path");
+  const [halo,dot] = svg.querySelectorAll("circle");
+  const start = performance.now();
+  const speed = document.documentElement.dataset.motion === "enhanced" ? 40 : 28;
+  const pitch = 48;
+  // Repeat a long strip beyond the viewport. Only its translation changes per frame.
+  function strip(values) {
+    const length = values.length * pitch;
+    const at = i => values[(i + values.length) % values.length];
+    const slope = i => (at(i+1) - at(i-1)) / 6;
+    let d = "M0," + at(0);
+    const end = length + Math.ceil(440 / pitch) * pitch;
+    for (let x=0; x<end; x+=pitch) {
+      const i = x / pitch;
+      d += "C" + [x+pitch/3,at(i)+slope(i),x+2*pitch/3,at(i+1)-slope(i+1),x+pitch,at(i+1)];
+    }
+    // Equally spaced control points make x linear along each cubic.
+    function height(x) {
+      const i = Math.floor(x/pitch), t = x/pitch-i, u = 1-t;
+      return u**3*at(i) + 3*u*u*t*(at(i)+slope(i)) +
+        3*u*t*t*(at(i+1)-slope(i+1)) + t**3*at(i+1);
+    }
+    return {d, length, height};
+  }
+  const back = strip([34,24,38,32,45,27,39,48,21,43,32,28,42,36,19,29,46,35,42,23,31,44]);
+  const front = strip([47,39,43,32,36,29,19,26,16,11,23,19,32,27,18,24,14,21,36,29,41,35,23,31,42,38]);
+  blue.setAttribute("d",back.d);
+  gold.setAttribute("d",front.d);
+  glow.setAttribute("d",front.d+"V58H0Z");
+  const marker = dot.cx.baseVal.value;
+  let frame;
+  function draw(now) {
+    if (!dialog.open) return;
+    const t = (now-start)/1000;
+    const offset = t*speed % front.length;
+    blue.setAttribute("transform","translate("+ (-(t*speed % back.length)) +" 0)");
+    const shift = "translate("+ (-offset) +" 0)";
+    gold.setAttribute("transform",shift);
+    glow.setAttribute("transform",shift);
+    const y = front.height(marker+offset);
+    for (const circle of [halo,dot]) circle.setAttribute("cy",y);
+    halo.setAttribute("r",7+2*Math.sin(t*3));
+    frame = requestAnimationFrame(draw);
+  }
+  dialog.addEventListener("close",()=>cancelAnimationFrame(frame),{once:true});
+  draw(start);
+}
+
 for (const item of document.querySelectorAll(".open-about")) {
-  item.onclick = () => $("about-dialog").showModal();
+  item.onclick = () => {
+    const dialog = $("about-dialog");
+    dialog.showModal();
+    animateAboutTraces(dialog);
+  };
 }
 $("open-run").onclick = event => {
   const anchor = event.currentTarget;

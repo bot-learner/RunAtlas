@@ -18,7 +18,7 @@ runatlas.init(
     config=None, tags=None, notes="", run_id=None, resume=False,
     url=None, token=None, timeout=10, console=True,
     metadata=None, capture_environment=True, imported=False,
-    gpu_interval=None, mode=None, panels=None, group=None, seed=None,
+    gpu_interval=None, mode=None, panels=None, panel_notes=None, group=None, seed=None,
     capture_dependencies=True, capture_command=True, redact_keys=(),
 )
 ```
@@ -36,6 +36,7 @@ runatlas.init(
 | `redact_keys` | 额外隐藏的字段名，比如 `("dataset_password", "patient_id")`。应用于命令行、嵌套配置和常见日志键值对，按字段名后缀匹配，忽略大小写。 |
 | `gpu_interval` | 采样间隔秒数，优先于 `RUNATLAS_GPU_INTERVAL`，默认 5 秒，0 关闭。关闭环境采集也会关闭自动 GPU 采样。 |
 | `mode` | `auto`、`offline` 或 `online`。省略时取 `RUNATLAS_MODE`，默认 `auto`。 |
+| `panel_notes` | 面板备注字典。普通面板用完整指标名，组合面板用面板标题。每条 1–240 字符，仅放大面板后显示。续训时省略会保留，传 `{}` 清除。需要 SDK 和服务端都支持这个参数。 |
 | `panels` | 可选的面板标题到有序指标列表的映射。每组 1–6 个不同的同量纲指标。续写时省略会保留配置，传 `{}` 可清除。 |
 | `imported` | 供历史导入器使用。设为 `True` 会强制在线，跳过环境和终端自动采集，不成为模块当前实验。导入已有日志优先用 [CLI](usage.md#导入与跟随日志)。 |
 
@@ -51,7 +52,8 @@ runatlas.init(
 import runatlas
 
 with runatlas.init(project="demo", name="Baseline",
-                   panels={"Total Loss": ["train/loss", "val/loss"]}) as run:
+                   panels={"Total Loss": ["train/loss", "val/loss"]},
+                   panel_notes={"Total Loss": "比较训练集和验证集的平均损失，留意两者差距是否扩大。"}) as run:
     run.log({"train/loss": 0.82}, step=1)
     run.log({"train/loss": 0.65, "val/loss": 0.73}, step=2)
 ```

@@ -26,6 +26,46 @@ function curveColor(key, theme = document.documentElement.dataset.theme) {
   return key?.replace(/^custom:/, "");
 }
 
+// Place similar swatches together without changing the run order in the menu.
+function scopeGradient(keys, theme) {
+  const colors = keys.map(key => curveColor(key,theme)).filter(Boolean);
+  if (colors.length < 2) return colors[0] || "transparent";
+  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair,16));
+  // Red-mean distance gives green differences more weight than red or blue.
+  function distance([r,g,b], [x,y,z]) {
+    const mean = (r+x)/512;
+    return (2+mean)*(r-x)**2 + 4*(g-y)**2 + (3-mean)*(b-z)**2;
+  }
+  const remaining = [...new Set(colors)].sort().map(color => ({color, rgb:rgb(color)}));
+  const ordered = [remaining.pop()];
+  while (remaining.length) {
+    let best = Infinity, index, front;
+    for (const [i,item] of remaining.entries()) {
+      const left = distance(item.rgb,ordered[0].rgb);
+      const right = distance(item.rgb,ordered.at(-1).rgb);
+      if (Math.min(left,right) < best) {
+        best = Math.min(left,right);
+        index = i;
+        front = left < right;
+      }
+    }
+    const [next] = remaining.splice(index,1);
+    if (front) ordered.unshift(next);
+    else ordered.push(next);
+  }
+  // Give each run equal space, with a solid center and blended edges.
+  const counts = new Map();
+  for (const c of colors) counts.set(c,(counts.get(c) || 0)+1);
+  let pos = 0;
+  const stops = ordered.map(({color}) => {
+    const start = pos;
+    pos += counts.get(color);
+    const pct = n => (100*n/colors.length).toFixed(2) + "%";
+    return color + " " + pct(start+.32) + " " + pct(pos-.32);
+  });
+  return "linear-gradient(90deg in oklab, " + stops.join(", ") + ")";
+}
+
 function setCurveColor(node, key) {
   node.style.setProperty("--curve-light", curveColor(key, "light") || "");
   node.style.setProperty("--curve-dark", curveColor(key, "dark") || "");

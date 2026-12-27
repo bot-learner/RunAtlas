@@ -130,6 +130,15 @@ def get_run(conn, run):
     return decode(row)
 
 
+def checked_panel_notes(notes):
+    if not isinstance(notes, dict):
+        raise ValueError("panel_notes must map metric names or panel titles to notes")
+    for title, text in notes.items():
+        clean_text(title, 512)
+        clean_text(text, 240)
+    return notes
+
+
 def checked_panels(panels):
     """Ordered metric names determine the stroke pattern on a shared axis."""
     if not isinstance(panels, dict):
@@ -157,6 +166,8 @@ def checked_metadata(data, imported=False):
         elif key == "seed":
             if type(value) is not int or abs(value) >= 2**53:
                 raise ValueError("Invalid seed")
+        elif key == "panel_notes":
+            checked_panel_notes(value)
         elif key == "panels":
             checked_panels(value)
         elif key in {"cpu_count", "gpu_count", "memory_bytes"}:
@@ -427,7 +438,7 @@ class Store:
                     meta = {**prior, **meta, "source": "import"}
                     checked_metadata({k:v for k,v in meta.items() if k != "source"}, True)
                 else:
-                    for key in ("gpu_error", "panels", "group", "seed"):
+                    for key in ("gpu_error", "panels", "panel_notes", "group", "seed"):
                         if key in meta:
                             prior[key] = meta[key]
                     meta = prior

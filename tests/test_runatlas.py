@@ -56,6 +56,17 @@ class DashboardTests(unittest.TestCase):
         self.client.request("POST","/api/projects/robot/restore",{"runs":["b"]})
         self.assertEqual(self.client.request("GET",endpoint), {"a":["frames","loss"],"b":["frames","loss"]})
 
+    def test_panel_notes(self):
+        notes = {"train/loss": "Mean training loss per batch."}
+        with self.create(panel_notes=notes, capture_environment=False) as run:
+            self.assertEqual(run.metadata["panel_notes"], notes)
+        for patch, expected in [({}, notes), ({"panel_notes": {}}, {})]:
+            with self.create(run_id=run.id, resume=True, capture_environment=False, **patch) as resumed:
+                self.assertEqual(resumed.metadata["panel_notes"], expected)
+        for bad in ([], {"": "abc"}, {"loss": " "}, {"loss": "x"*241}):
+            with self.assertRaises(ValueError):
+                self.create(panel_notes=bad, capture_environment=False)
+
     def test_shared_axis_panels(self):
         panels = {"Loss": ["train/loss", "val/loss"], "Hands": list("abcdef")}
         with self.create(panels=panels, capture_environment=False) as run:

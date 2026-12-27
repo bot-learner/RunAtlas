@@ -61,3 +61,26 @@ test("unconfigured runs and formula sources remain available",()=>{
   assert.equal(ui.seriesFor("x")[0].id,"r1");
   assert.equal(ui.panelPoints("r0","x")[0][1],2);
 });
+
+test("expanded panel notes follow the grouped title and local edits stay scoped", () => {
+  const fields = {"panel-note-toggle":{setAttribute(){}}}, saved = new Map();
+  const run = {id:"r",metadata:{panel_notes:{Loss:"Shared loss",lr:"Learning rate"}}};
+  const ui = createContext({
+    state:{tab:"workspace",multiPanels:new Map([["group",{title:"Loss"}]])},
+    selected:()=>[run], $:id=>fields[id]??={}, storageKey:key=>"project:"+key, tr:key=>key,
+    localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)}
+  });
+  runInContext(script("panel"),ui);
+  const open = key => ui.setupPanelNote(key,[{runId:"r"}]);
+  open("group");
+  const note = fields["panel-note"];
+  assert.equal(note.value,"Shared loss");
+  note.value = "Personal explanation";
+  note.oninput();
+  open("lr");
+  assert.equal(note.value,"Learning rate");
+  open("group");
+  assert.equal(note.value,"Personal explanation");
+  fields["panel-note-reset"].onclick();
+  assert.equal(note.value,"Shared loss");
+});

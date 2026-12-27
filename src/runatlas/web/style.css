@@ -656,6 +656,22 @@ dialog h3 { margin-top:21px; font-size:14px }
 .editor-body {display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,28%,390px)}
 .editor-chart {min-width:0;align-self:center;padding:16px 22px}
 .editor-chart p {margin:10px 0 0;color:var(--muted);font-size:12px}
+#panel-note-box {margin:2px auto 8px;max-width:min(100%,680px);font-size:13px}
+#panel-note-toggle {display:flex;align-items:center;justify-content:center;gap:7px;max-width:100%;margin:auto;
+  padding:4px 10px;border-radius:6px;background:transparent;color:var(--muted);font:inherit;line-height:1.5;white-space:normal}
+#panel-note-caption {overflow-wrap:anywhere;text-align:center}
+#panel-note-toggle svg {order:1;width:13px;height:13px;opacity:.6;flex:none}
+#panel-note-toggle:is(:hover,:focus-visible) {background:var(--wash);color:var(--teal)}
+#panel-note-fields {width:min(460px,92vw);padding:14px 18px;border-radius:12px;font-size:14px}
+#panel-note-title {font-weight:600;font-size:16px}
+#panel-note-fields .row:last-child {margin-top:10px;gap:6px}
+#panel-note-fields button {flex:none}
+#panel-note-done {margin:0;padding:6px 14px;font-size:13px;border-radius:6px}
+#panel-note-reset {font-size:12px;color:var(--teal);background:transparent;padding:3px 6px}
+#panel-note {display:block;width:100%;margin:8px 0 0;field-sizing:content;min-height:59px;resize:none;max-height:140px;padding:8px 10px;
+  background:var(--surface);border:1px solid var(--border);border-radius:6px;color:inherit;font:inherit;line-height:1.45}
+#panel-note:focus {outline:2px solid var(--tint);border-color:var(--teal)}
+#panel-note-status {color:var(--muted)}
 #panel-preview .card {border:0;padding:0}
 #panel-preview h3 {font-size:16px;margin:0}
 #panel-preview .metric-values {margin:8px auto;gap:4px 15px}

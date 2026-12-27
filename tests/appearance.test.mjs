@@ -151,3 +151,12 @@ test("small CPUs, low memory and large physical displays use the lighter sweep",
   assert.equal(ui.lightweightTheme(8,8,3840*2160),true);
   assert.equal(ui.lightweightTheme(8,undefined,1536*864),false);
 });
+
+test("panel gradient clusters close shades and follows actual theme colors", () => {
+  const colors = ["#ff0000","#0000ff","#fe0000","#0000fe"];
+  const fill = ui.scopeGradient(colors,"light");
+  assert.match(fill.match(/#\w{6}/g).map(hex=>hex[1]).join(""),/^(ff00|00ff)$/);
+  assert.equal(ui.scopeGradient(["#8072ed"],"dark"),"#b4a1ff");
+  assert.match(ui.scopeGradient(["#8072ed","#23988e"],"light"),/#6549cf/);
+  assert.match(ui.scopeGradient(["#8072ed","#23988e"],"dark"),/#56d3cd/);
+});

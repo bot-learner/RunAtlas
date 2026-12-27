@@ -481,12 +481,29 @@
       <label id="custom-color"><input type="color" data-aria="customColor"><span data-i18n="customColor">Custom</span></label>
     </div>
   </dialog>
+  <dialog id="panel-note-fields" aria-labelledby="panel-note-title">
+    <div class="row">
+      <label id="panel-note-title" for="panel-note" data-i18n="panelNote">Panel note</label>
+      <div class="spacer"></div>
+      <button class="icon" type="button" data-icon="close" data-aria="close"></button>
+    </div>
+    <textarea autofocus rows="2" maxlength="240" id="panel-note" data-placeholder="noteExample" aria-describedby="panel-note-status"></textarea>
+    <div class="row">
+      <small id="panel-note-status" role="status"></small>
+      <div class="spacer"></div>
+      <button type="button" id="panel-note-reset" data-i18n="noteDefault">Use default</button>
+      <button type="button" class="primary" id="panel-note-done" data-i18n="noteDone">Done</button>
+    </div>
+  </dialog>
   <dialog id="panel-editor" aria-labelledby="editor-title">
     <form id="panel-form">
       <div class="editor-body">
         <div class="editor-chart">
           <div id="panel-preview"></div>
           <p data-i18n="zoomHelp"></p>
+          <div id="panel-note-box" hidden>
+            <button type="button" id="panel-note-toggle" data-icon="edit" aria-controls="panel-note-fields" aria-haspopup="dialog"><span id="panel-note-caption"></span></button>
+          </div>
         </div>
         <div class="editor-controls">
           <div class="row">

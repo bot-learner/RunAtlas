@@ -7,6 +7,17 @@ function sampleNoise(step, seed) {
   return ((x ^ (x >>> 16)) >>> 0) / 2147483648 - 1;
 }
 
+const panelNotes = {
+  "train/loss": "Training loss measures prediction error on training batches. Lower is better.",
+  "train/grad_norm": "The size of the gradient across model parameters. Sudden spikes can signal unstable updates.",
+  "train/learning_rate": "The learning rate used by the optimizer at each training step.",
+  "train/accuracy": "Fraction of training images classified correctly, from 0 to 1.",
+  "validation/accuracy": "Fraction of held-out images classified correctly. Higher is better.",
+  "validation/loss": "Prediction error on held-out images. If it rises while training loss falls, the model may be overfitting.",
+  "train/tokens_per_second": "Number of training tokens processed per second. Higher means faster training.",
+  "eval/loss": "Prediction error on held-out text. Lower means the model predicts unseen tokens more accurately."
+};
+
 export function simulateRun(project, trial, index, start, now) {
   const [id, name, notes, lr, status, steps] = trial;
   const live = status === "running";
@@ -20,7 +31,7 @@ export function simulateRun(project, trial, index, start, now) {
   if (project.id === "llm-finetuning") config.lora_rank = Number(id.split("-")[1]);
   return {id, name, notes, status:running ? "running" : live ? "finished" : status,
     created, updated, revision:last, last_step:last, config, tags:["demo",id], pinned_at:null,
-    metadata:{...trial[7], author:["Avery","Morgan","Kai"][index % 3], hostname:"demo-node-" + (index + 1),
+    metadata:{panel_notes:panelNotes, ...trial[7], author:["Avery","Morgan","Kai"][index % 3], hostname:"demo-node-" + (index + 1),
       started_at:created, ended_at:running ? null : updated,
       active_since:running ? created : null, tracked_seconds:running ? 0 : last,
       program:"train.py", os:"Linux", python_version:"3.12", gpu_count:project.devices,
