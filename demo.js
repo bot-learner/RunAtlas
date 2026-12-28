@@ -1,5 +1,5 @@
-import {createDemoAPI} from "./mock-api.js?v=1d37b6c008f1";
-import {examples as gallery, seedStudy} from "./datasets.js?v=1d37b6c008f1";
+import {createDemoAPI} from "./mock-api.js?v=eeb902739da3";
+import {examples as gallery, seedStudy} from "./datasets.js?v=eeb902739da3";
 
 const examples = demoStorage.statistics ? [seedStudy] : gallery;
 const home = "#/" + examples[0].id + (demoStorage.statistics ? "/statistics" : "/workspace");
@@ -171,5 +171,5 @@ globalThis.runatlasDemo = {
   get title() { return tr("pageTitle"); }
 };
 const script = document.createElement("script");
-script.src = new URL("./app.js?v=1d37b6c008f1",import.meta.url);
+script.src = new URL("./app.js?v=eeb902739da3",import.meta.url);
 document.head.append(script);

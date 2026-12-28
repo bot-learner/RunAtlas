@@ -1,4 +1,4 @@
-import {examples} from "./datasets.js?v=1d37b6c008f1";
+import {examples} from "./datasets.js?v=eeb902739da3";
 
 // Derive every sample from its step so reloads, exports and log lines agree.
 function sampleNoise(step, seed) {
@@ -6,6 +6,17 @@ function sampleNoise(step, seed) {
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
   return ((x ^ (x >>> 16)) >>> 0) / 2147483648 - 1;
 }
+
+const panelNotes = {
+  "train/loss": "Training loss measures prediction error on training batches. Lower is better.",
+  "train/grad_norm": "The size of the gradient across model parameters. Sudden spikes can signal unstable updates.",
+  "train/learning_rate": "The learning rate used by the optimizer at each training step.",
+  "train/accuracy": "Fraction of training images classified correctly, from 0 to 1.",
+  "validation/accuracy": "Fraction of held-out images classified correctly. Higher is better.",
+  "validation/loss": "Prediction error on held-out images. If it rises while training loss falls, the model may be overfitting.",
+  "train/tokens_per_second": "Number of training tokens processed per second. Higher means faster training.",
+  "eval/loss": "Prediction error on held-out text. Lower means the model predicts unseen tokens more accurately."
+};
 
 export function simulateRun(project, trial, index, start, now) {
   const [id, name, notes, lr, status, steps] = trial;
@@ -20,7 +31,7 @@ export function simulateRun(project, trial, index, start, now) {
   if (project.id === "llm-finetuning") config.lora_rank = Number(id.split("-")[1]);
   return {id, name, notes, status:running ? "running" : live ? "finished" : status,
     created, updated, revision:last, last_step:last, config, tags:["demo",id], pinned_at:null,
-    metadata:{...trial[7], author:["Avery","Morgan","Kai"][index % 3], hostname:"demo-node-" + (index + 1),
+    metadata:{panel_notes:panelNotes, ...trial[7], author:["Avery","Morgan","Kai"][index % 3], hostname:"demo-node-" + (index + 1),
       started_at:created, ended_at:running ? null : updated,
       active_since:running ? created : null, tracked_seconds:running ? 0 : last,
       program:"train.py", os:"Linux", python_version:"3.12", gpu_count:project.devices,
@@ -46,14 +57,16 @@ function readings(run, step) {
       "epoch":step/30,"frames":step*run.config.batch_size};
   }
   const project = examples.find(p => p.model === run.config.model);
-  const quality = project.trials[seed - 42][6];
+  const [, , , , , initialSteps, quality] = project.trials[seed - 42];
   const t = step / 600, n = sampleNoise(step,seed), v = sampleNoise(step,seed + 17);
   const decay = Math.exp(-t * 4.4 * quality), noise = (0.7 + decay) * n;
   const rate = lr * Math.min(step / 30,1) * (0.53 + 0.47 * Math.cos(Math.PI * Math.min(1,t)));
   if (rank) return {
+    // Separate X ranges let short and long runs use the same panel width.
+    ["density/Loss · " + initialSteps + " steps"]:1.95 - .7*quality + 2.2*decay + .09*noise,
     "train/loss":1.95 - .7*quality + 2.2*decay + .09*noise,
     "train/grad_norm":.55 + 2.8*decay + .19*v + (step % 73 ? 0 : 1.2),
-    "train/learning_rate":rank === 8 ? lr * Math.max(0,1-step/750) : rate,
+    "train/learning_rate":rank === 8 ? lr * Math.max(0,1-step/4000) : rate,
     "train/tokens_per_second":11240 - 57*rank - 1500*decay + 350*n,
     "eval/loss":2.1 - .66*quality + 1.9*decay + .04*v
   };
@@ -77,6 +90,7 @@ function readings(run, step) {
 }
 
 export function metricsFor(run, exclude = []) {
+  const initialSteps = examples.find(p => p.model === run.config.model)?.trials[run.config.seed - 42]?.[5];
   const series = {}, omitted = [];
   for (const key of Object.keys(readings(run,run.config.first_step ?? 1))) {
     if (exclude.includes(key)) omitted.push(key);
@@ -86,6 +100,8 @@ export function metricsFor(run, exclude = []) {
   for (let i = run.config.first_step ?? 1; i <= run.last_step; i++) {
     const data = readings(run,i);
     for (const key of keys) {
+      if (key.startsWith("density/") && i > initialSteps) continue;
+      if (key === "train/tokens_per_second" && i % 4) continue;
       if (key.startsWith("val/") && i % 10) continue;
       if ((key.startsWith("validation/") || key.startsWith("eval/")) && i % 10) continue;
       series[key].push([i, Number(data[key].toPrecision(6))]);

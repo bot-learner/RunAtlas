@@ -128,7 +128,7 @@ function metricPanelKeys(raw) {
       if (!lines.length) continue;
       const label = count === 1 ? title : title + " · " +
         (batch.length === 1 ? batch[0].name : (page + 1) + "/" + count);
-      state.multiPanels.set(page ? key + ":" + page : key, {name:label,lines,metrics});
+      state.multiPanels.set(page ? key + ":" + page : key, {name:label,title,lines,metrics});
     }
   }
   return [...state.multiPanels.keys(), ...raw.filter(key => standalone.has(key))];
