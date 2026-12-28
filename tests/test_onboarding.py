@@ -110,7 +110,7 @@ class OnboardingTests(unittest.TestCase):
     def test_skill_install_preserves_local_changes(self):
         command = ("skill", "install", "--project-dir", str(self.root))
         skill = self.root / ".agents" / "skills" / "runatlas"
-        self.assertIn(str(skill), self.cli(*command))
+        self.assertIn(str(skill.resolve()), self.cli(*command))
         cache = skill / "scripts" / "__pycache__"
         cache.mkdir()
         (cache / "_common.pyc").write_bytes(b"cache")

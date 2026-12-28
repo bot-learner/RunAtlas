@@ -23,10 +23,11 @@
   <a href="README.md">English</a>
 </p>
 
-[![RunAtlas 工作区演示十字线同步、实验置顶、面板拉伸、框选放大、实验对比和深色模式](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
+[![RunAtlas 工作区演示十字线同步、实验置顶、面板拉伸、框选放大、实验对比和深色模式](https://github.com/bot-learner/RunAtlas/releases/download/assets/vision-demo-0.9.2.gif)](https://github.com/bot-learner/RunAtlas/releases/download/assets/vision-demo-0.9.2.gif)
 
 <p align="center">
-  <em>哪种学习率策略效果最好？开启图表联动，把基线实验置顶，再对比各组结果。</em>
+  <em>在交互演示中放大图表，点击图例切换曲线。</em><br>
+  <sub><a href="https://github.com/bot-learner/RunAtlas/releases/download/assets/workspace-0.9.2.png">工作区 PNG</a> · <a href="https://github.com/bot-learner/RunAtlas/releases/download/assets/panel-editor-0.9.2.png">曲线编辑 PNG</a></sub>
 </p>
 
 ## 快速开始
@@ -54,6 +55,7 @@ runatlas serve --background
 
 | 想做什么 | 可以这样试 |
 | --- | --- |
+| **查看单条曲线** | 点击图例聚焦单条曲线，逐条调整平滑、线宽和透明度，在图表下方添加指标说明。 |
 | **对比实验** | 鼠标悬停在实验名称上，所有图表都会高亮该实验。拖动框选放大，双击恢复。 |
 | **排查损失突增** | 打开同一条实验的终端日志和 GPU 曲线。有 `nvidia-smi` 时，可查看利用率、显存、温度和功耗。 |
 | **定制工作区** | 用公式组合已有指标，拉伸或收起面板，切换明暗主题，单独设置各张图的平滑和坐标轴范围。 |
@@ -80,7 +82,7 @@ with runatlas.init(project="vision-demo", name="Baseline") as run:
 
 ## 安装 AI 技能（可选）
 
-RunAtlas 0.9.1 已内置 Codex 技能，可在项目目录中离线安装。
+RunAtlas 0.9.2 已内置 Codex 技能，可在项目目录中离线安装。
 
 ```bash
 # 在项目根目录或要启用技能的子目录运行
@@ -123,8 +125,8 @@ runatlas serve --background
 
 | 版本 | 主要更新 |
 | --- | --- |
+| [0.9.2](https://pypi.org/project/runatlas/0.9.2/) | 点击图例聚焦单条曲线，逐条调整平滑、线宽和透明度，在图表下方添加指标说明。 |
 | [0.9.1](https://pypi.org/project/runatlas/0.9.1/) | 加快指标加载，日志默认定位到最新记录。计算面板随输入曲线的平滑设置自动重算。支持离线安装内置的 Codex 技能。 |
 | [0.9.0](https://pypi.org/project/runatlas/0.9.0/) | 新增多种子统计、实验对比和交互式离线 HTML 报告。图表支持自适应平滑、独立横轴和断轴。 |
-| [0.8.4](https://pypi.org/project/runatlas/0.8.4/) | 同一张图可用不同线型叠加最多六个同量纲指标。从单个实验返回时优先显示缓存的工作区。 |
 
 [查看完整版本更新日志 →](CHANGELOG.md#中文)

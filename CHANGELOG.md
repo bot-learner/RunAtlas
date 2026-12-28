@@ -6,6 +6,13 @@
 
 [Upgrade to the latest stable release](README.md#upgrade-to-the-latest-stable-release)
 
+### 0.9.2 · 2026-12-28
+
+- Click a legend entry in an expanded chart to focus on that curve. Choose **All runs** to compare again.
+- Tune smoothing per curve. Set width and opacity by keyboard or slider, reset each setting separately, and let Auto fade dense raw traces.
+- Add metric descriptions with `panel_notes` or edit a local caption below the chart. Scroll settings independently of the plot.
+- Refresh the interactive demo and keep the walkthrough GIF in Release Assets.
+
 ### 0.9.1 · 2026-12-26
 
 - **Calculated panels now use smoothed inputs.** Changing an input’s smoothing recalculates dependent formulas at matching steps. Disable smoothing on each input to reproduce calculations on raw values. Auto smoothing strength is adjustable per panel or curve.
@@ -54,6 +61,13 @@
 ## 中文
 
 [升级到最新稳定版](README.zh-CN.md#升级到最新稳定版)
+
+### 0.9.2 · 2026-12-28
+
+- 在放大的图表中点击图例聚焦一条曲线，选择 **All runs** 恢复对比。
+- 各条曲线独立平滑。线宽和透明度支持键盘输入、滑块调节和分项重置，原始曲线可根据密度自动淡化。
+- 通过 `panel_notes` 提供指标说明，也可点击图表下方的备注在本地编辑。设置区域独立滚动。
+- 更新在线演示，将演示动图迁移到 GitHub 发布附件。
 
 ### 0.9.1 · 2026-12-26
 

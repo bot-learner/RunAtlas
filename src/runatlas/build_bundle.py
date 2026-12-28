@@ -24,7 +24,7 @@ def build():
         "references/metric-design.md", "references/training-verification.md", "references/troubleshooting.md",
         "scripts/_common.py", "scripts/audit_project.py", "scripts/check_environment.py",
         "scripts/compare_configs.py", "scripts/verify_run.py",
-        "assets/vision-demo.gif", "assets/runatlas.svg", "assets/demo-button.svg", "assets/demo-button.zh-CN.svg",
+        "assets/runatlas.svg", "assets/demo-button.svg", "assets/demo-button.zh-CN.svg",
     ))
     # Both READMEs link to the local interactive demo. Ship its sources, never dist/demo or user data.
     extras.extend("demo/" + name for name in (

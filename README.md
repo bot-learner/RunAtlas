@@ -23,10 +23,11 @@
   <a href="README.zh-CN.md">中文</a>
 </p>
 
-[![RunAtlas workspace showing synchronized cursors, run pinning, panel resizing, box zoom, experiment comparison and dark mode](skills/runatlas/assets/vision-demo.gif)](skills/runatlas/assets/vision-demo.gif)
+[![RunAtlas workspace showing synchronized cursors, run pinning, panel resizing, box zoom, experiment comparison and dark mode](https://github.com/bot-learner/RunAtlas/releases/download/assets/vision-demo-0.9.2.gif)](https://github.com/bot-learner/RunAtlas/releases/download/assets/vision-demo-0.9.2.gif)
 
 <p align="center">
-  <em>Which learning rate schedule wins? Sync the charts, pin the baseline and compare the results.</em>
+  <em>Expand a chart in the demo and click a legend label to focus on one run.</em><br>
+  <sub><a href="https://github.com/bot-learner/RunAtlas/releases/download/assets/workspace-0.9.2.png">Workspace PNG</a> · <a href="https://github.com/bot-learner/RunAtlas/releases/download/assets/panel-editor-0.9.2.png">Panel editor PNG</a></sub>
 </p>
 
 ## Quick start
@@ -54,6 +55,7 @@ Use [Compare](skills/runatlas/references/usage.md#对比实验) to spot differen
 
 | Goal | What to try |
 | --- | --- |
+| **Inspect one curve** | Select a curve from the legend, adjust its smoothing and line style, and add a note below the chart. |
 | **Compare runs** | Hover over a run to highlight its curves across panels. Drag to zoom, then double-click to reset. |
 | **Investigate a loss spike** | Check the terminal output and GPU charts for the same run. Track utilization, memory, temperature, and power with `nvidia-smi`. |
 | **Build a custom view** | Combine metrics with formulas. Resize or hide panels, switch themes, and set smoothing and axis bounds per chart. |
@@ -80,7 +82,7 @@ Open the printed URL. **Charts** shows both loss curves, and **Logs** shows the 
 
 ## Install the AI skill (optional)
 
-RunAtlas 0.9.1 includes the Codex skill. Install it offline from your project directory.
+RunAtlas 0.9.2 includes the Codex skill. Install it offline from your project directory.
 
 ```bash
 # Run from the project or subfolder where you want the skill available.
@@ -123,8 +125,8 @@ If you use a custom port, pass the same `--port` to both `stop` and `serve`. Reu
 
 | Version | Highlights |
 | --- | --- |
+| [0.9.2](https://pypi.org/project/runatlas/0.9.2/) | Select a curve from the legend, adjust its smoothing and line style, and add a note below the chart. |
 | [0.9.1](https://pypi.org/project/runatlas/0.9.1/) | Load metrics faster, open logs at the newest lines, and recalculate formulas when input smoothing changes. Install the bundled Codex skill offline. |
 | [0.9.0](https://pypi.org/project/runatlas/0.9.0/) | Compare runs, aggregate results across seeds, and export interactive offline HTML reports. Charts gain adaptive smoothing, independent X axes, and axis breaks. |
-| [0.8.4](https://pypi.org/project/runatlas/0.8.4/) | Overlay up to six metrics with matching units using distinct line styles. Returning from a run restores the cached workspace first. |
 
 [View the full changelog →](CHANGELOG.md#english)
