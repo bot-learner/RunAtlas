@@ -547,9 +547,10 @@ function rangeText({xMin, xMax, yMin, yMax}) {
 
 // Paint older runs first without reordering legends. Imported runs may have
 // started long before their creation here. Untimed GPU lines keep device order.
-function traceOrder(series) {
+function traceOrder(series, focusId = "") {
   const start = line => line.startedAt ?? line.created ?? 0;
-  return [...series].sort((a,b) => start(a) - start(b) || (a.created ?? 0) - (b.created ?? 0));
+  return [...series].sort((a,b) => Number(a.id === focusId) - Number(b.id === focusId)
+    || start(a) - start(b) || (a.created ?? 0) - (b.created ?? 0));
 }
 
 // Hit-test the visible main stroke, including the space between sparse samples.
@@ -709,8 +710,8 @@ const cursorLink = {
   }
 };
 
-function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false, linked = false) {
-  let layers;
+function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false, linked = false, selectedCurve) {
+  let layers, focusId;
   const [base, cursor] = box.querySelectorAll("canvas");
   const tooltip = box.querySelector(".tip"), badge = box.querySelector(".zoom-range");
   let frame, pointer, drag = null, zoom = initialZoom, animation = 0;
@@ -721,7 +722,11 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false,
   function measure() {
     if (measured) return;
     continuousX = series.some(line => line.continuousX);
-    layers = traceOrder(series);
+    focusId = selectedCurve?.();
+    if (!series.some(line => line.id === focusId)) focusId = "";
+    // Clicking a hovered legend can select it before pointerleave fires.
+    if (focusId) hover = "";
+    layers = traceOrder(series,focusId);
     xMin = yMin = Infinity;
     xMax = yMax = -Infinity;
     for (const line of series) {
@@ -853,7 +858,8 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false,
     function plot(ctx, line, key, faded, theme, selected = "") {
       ctx.strokeStyle = ctx.fillStyle = curveColor(line.color, theme);
       const style = traceStyle(line.id,selected,faded,line.stroke);
-      ctx.globalAlpha = style.alpha;
+      // Keep edit focus on the base canvas while the cursor layer shows tooltips.
+      ctx.globalAlpha = focusId && line.id !== focusId ? style.alpha * mutedTraceAlpha : style.alpha;
       // A one-pixel stroke keeps dense, overlapping traces legible. Browsers
       // can draw it without tessellating a wide join for every turn.
       const trace = projectedTrace(line,key,x0,x1,columns,axis);
@@ -1236,6 +1242,8 @@ function drawChart(box, series, initialZoom, onZoom, axes = {}, preview = false,
     }
   }
   function highlight(id) {
+    // Apply to already emphasizes the selected curve on the base canvas.
+    if (selectedCurve?.()) id = "";
     if (hover === id) return;
     hover = id;
     if (onScreen && frame && !animation && !drag) frame.focus();

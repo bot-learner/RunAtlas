@@ -46,14 +46,13 @@ runatlas.init(
 
 > **可读性提醒**　优先用单一实线展示一个指标，用颜色区分 Run。需要对比训练和验证指标时，建议训练用实线、验证用虚线。每张图建议不超过 3 种线型，更多指标请优先分图。面板支持的 6 条曲线是功能上限。
 
-客户端和服务端均需使用支持 `panels` 的版本。用 Python 声明面板，按原来的指标名记录数据。
+客户端和服务端均需使用支持 `panels` 的版本。默认省略 `notes` 和 `panel_notes`，由用户填写。用 Python 声明面板，按原来的指标名记录数据。
 
 ```python
 import runatlas
 
 with runatlas.init(project="demo", name="Baseline",
-                   panels={"Total Loss": ["train/loss", "val/loss"]},
-                   panel_notes={"Total Loss": "比较训练集和验证集的平均损失，留意两者差距是否扩大。"}) as run:
+                   panels={"Total Loss": ["train/loss", "val/loss"]}) as run:
     run.log({"train/loss": 0.82}, step=1)
     run.log({"train/loss": 0.65, "val/loss": 0.73}, step=2)
 ```

@@ -57,14 +57,16 @@ function readings(run, step) {
       "epoch":step/30,"frames":step*run.config.batch_size};
   }
   const project = examples.find(p => p.model === run.config.model);
-  const quality = project.trials[seed - 42][6];
+  const [, , , , , initialSteps, quality] = project.trials[seed - 42];
   const t = step / 600, n = sampleNoise(step,seed), v = sampleNoise(step,seed + 17);
   const decay = Math.exp(-t * 4.4 * quality), noise = (0.7 + decay) * n;
   const rate = lr * Math.min(step / 30,1) * (0.53 + 0.47 * Math.cos(Math.PI * Math.min(1,t)));
   if (rank) return {
+    // Separate X ranges let short and long runs use the same panel width.
+    ["density/Loss · " + initialSteps + " steps"]:1.95 - .7*quality + 2.2*decay + .09*noise,
     "train/loss":1.95 - .7*quality + 2.2*decay + .09*noise,
     "train/grad_norm":.55 + 2.8*decay + .19*v + (step % 73 ? 0 : 1.2),
-    "train/learning_rate":rank === 8 ? lr * Math.max(0,1-step/750) : rate,
+    "train/learning_rate":rank === 8 ? lr * Math.max(0,1-step/4000) : rate,
     "train/tokens_per_second":11240 - 57*rank - 1500*decay + 350*n,
     "eval/loss":2.1 - .66*quality + 1.9*decay + .04*v
   };
@@ -88,6 +90,7 @@ function readings(run, step) {
 }
 
 export function metricsFor(run, exclude = []) {
+  const initialSteps = examples.find(p => p.model === run.config.model)?.trials[run.config.seed - 42]?.[5];
   const series = {}, omitted = [];
   for (const key of Object.keys(readings(run,run.config.first_step ?? 1))) {
     if (exclude.includes(key)) omitted.push(key);
@@ -97,6 +100,8 @@ export function metricsFor(run, exclude = []) {
   for (let i = run.config.first_step ?? 1; i <= run.last_step; i++) {
     const data = readings(run,i);
     for (const key of keys) {
+      if (key.startsWith("density/") && i > initialSteps) continue;
+      if (key === "train/tokens_per_second" && i % 4) continue;
       if (key.startsWith("val/") && i % 10) continue;
       if ((key.startsWith("validation/") || key.startsWith("eval/")) && i % 10) continue;
       series[key].push([i, Number(data[key].toPrecision(6))]);

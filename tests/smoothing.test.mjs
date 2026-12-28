@@ -267,3 +267,106 @@ test("stroke overrides inherit untouched fields and survive panel storage",()=>{
   saved.strokes.clear();
   assert.equal(ui.customized(saved),false);
 });
+
+test("raw opacity depends only on visible point count unless overridden", () => {
+  assert.ok(ui.autoRawOpacity(8000)<ui.autoRawOpacity(300));
+  const points=Array.from({length:8000},(_,i)=>[i+500,0]);
+  const panel=ui.panelDraft();
+  const value=range=>{
+    const line={points,relative:true,original:true,mode:panel.base?.mode,stroke:ui.strokeFor(panel,"a")};
+    ui.applyRawOpacity([line],range);
+    return line.stroke.rawOpacity;
+  };
+  const initial=value();
+  for (const mode of ["auto","mean","gaussian","ema","twema"]) {
+    for (const strength of [5,90]) {
+      panel.base={mode,strength,original:true};
+      assert.equal(value(),initial);
+    }
+  }
+  assert.ok(value({xMin:0,xMax:99})>initial);
+  assert.equal(panel.strokes.size,0);
+  panel.strokes.set("",{rawOpacity:0});
+  assert.equal(value(),5);
+  assert.deepEqual([300,1200,4000,8000,100000].map(ui.autoRawOpacity),[21,12,7,5,5]);
+  panel.strokes.set("a",{rawOpacity:"auto"});
+  assert.equal(value(),initial);
+});
+
+test("automatic raw opacity is shared and ignores unsmoothed and manual lines", () => {
+  const line=(count,mode,stroke={})=>({points:Array(count),mode,original:mode!=="raw",stroke});
+  const lines=[line(300,"ema"),line(1200,"mean"),line(8000,"raw",{opacity:85}),
+    line(5000,"gaussian",{rawOpacity:33})];
+  ui.applyRawOpacity(lines);
+  assert.deepEqual(lines.map(l=>l.stroke.rawOpacity),[12,12,undefined,33]);
+  assert.equal(lines[2].stroke.opacity,85);
+});
+
+test("choosing Auto for all replaces overrides but fits each trace independently", () => {
+  const panel=ui.panelDraft();
+  ui.setSmoothing(panel,"a",ui.defaultsFor("raw"));
+  ui.setSmoothing(panel,"b",ui.defaultsFor("mean"));
+  assert.ok(ui.smoothingSelection(panel,["a","b"]).mixed);
+  ui.setSmoothing(panel,"",ui.defaultsFor("auto"));
+  assert.equal(panel.runs.size,0);
+  assert.equal(ui.smoothingSelection(panel,["a","b"]).mixed,false);
+  for (const id of ["a","b"]) assert.equal(ui.smoothingSelection(panel,[id]).pref.mode,"auto");
+  const points=Array.from({length:500},(_,i)=>[i,i%2]);
+  assert.equal(ui.effectiveSmoothing(panel,"a",points).mode,"ema");
+  assert.equal(ui.effectiveSmoothing(panel,"b",points.slice(0,10)).mode,"raw");
+});
+
+test("Reset all for raw opacity preserves other panel and curve settings", () => {
+  const saved = ui.panelDraft();
+  saved.strokes.set("",{rawOpacity:30,width:3});
+  saved.strokes.set("a",{rawOpacity:"auto",opacity:55});
+  saved.strokes.set("b",{rawOpacity:75});
+  const draft = ui.panelDraft(saved);
+  ui.setStroke(draft.strokes,"","rawOpacity");
+  assert.equal(draft.strokes.size,2);
+  assert.equal(ui.strokeFor(draft,"a").width,3);
+  assert.equal(ui.strokeFor(draft,"a").opacity,55);
+  assert.equal(ui.strokeFor(draft,"a").rawOpacity,undefined);
+  assert.equal(ui.strokeFor(draft,"b").rawOpacity,undefined);
+  assert.equal(saved.strokes.get("").rawOpacity,30);
+});
+
+test("line style resets are field-specific and compare effective values", () => {
+  const strokes = new Map(), ids = ["a","b"];
+  const select = (scope,field) => ui.strokeSelection(strokes,ids,scope,field);
+  for (const [field,value,other,initial] of [["width",3,4,2],["opacity",70,80,100],["rawOpacity",25,"auto","auto"]]) {
+    assert.equal(select("",field).canReset,false);
+    ui.setStroke(strokes,"",field,value);
+    assert.equal(select("",field).canReset,true);
+    ui.setStroke(strokes,"a",field,other);
+    assert.equal(select("",field).mixed,true);
+    assert.equal(select("",field).canReset,true);
+    assert.equal(select("a",field).canReset,true);
+    assert.equal(select("b",field).canReset,false);
+    ui.setStroke(strokes,"a",field);
+    assert.equal(select("a",field).value,value);
+    assert.equal(select("",field).mixed,false);
+    for (const id of ids) ui.setStroke(strokes,id,field,other);
+    assert.equal(select("",field).canReset,other !== initial);
+    assert.equal(select("",field).value,other);
+    ui.setStroke(strokes,"",field,value);
+    assert.equal(select("a",field).value,value);
+    ui.setStroke(strokes,"",field);
+    assert.equal(select("",field).value,initial);
+    assert.equal(select("",field).canReset,false);
+  }
+});
+
+test("line style keyboard values respect slider limits and increments", () => {
+  const width = {min:"0.5", max:"6", step:"0.5"};
+  const opacity = {min:"0", max:"100"};
+  const raw = {...opacity, min:"5"};
+  for (const text of [".5","0.5","3.5","6"]) assert.ok(ui.validStrokeValue(text,width));
+  for (const text of ["", " ", "0","2.2","6.5","2 px","1e0","-1","+1","1."]) {
+    assert.equal(ui.validStrokeValue(text,width),false);
+  }
+  assert.ok(ui.validStrokeValue("0",opacity));
+  assert.ok(ui.validStrokeValue("100",opacity));
+  assert.ok(ui.validStrokeValue("5",raw));
+  for (const text of ["4","75.5","101","50%"]) assert.equal(ui.validStrokeValue(text,raw),false);
+});

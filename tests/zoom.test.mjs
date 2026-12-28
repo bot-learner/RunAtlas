@@ -231,3 +231,10 @@ test("raw relative traces use the original pairs for bounds, hit testing and zoo
   assert.equal(ui.traceExtent(make()).low,-7);
   assert.equal(ui.traceExtent(make()).last,5000);
 });
+
+test("editor draws the selected curve last without changing workspace order", () => {
+  const lines = [{id:"old",created:1},{id:"new",created:2}];
+  assert.equal(ui.traceOrder(lines,"old").at(-1).id,"old");
+  assert.equal(ui.traceOrder(lines).at(-1).id,"new");
+  assert.equal(lines[0].id,"old");
+});

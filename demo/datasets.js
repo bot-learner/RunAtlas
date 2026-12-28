@@ -19,10 +19,10 @@ export const examples = [
     description: "Compare LoRA ranks, loss, gradient norms and training throughput.",
     model: "Demo LM 7B", batch: 16, gpu: "NVIDIA H100", devices: 4,
     trials: [
-      ["rank-32", "LoRA r32", "Cosine · 4K context", 0.0002, "running", 562, 1],
-      ["rank-16", "LoRA r16", "Cosine · 4K context", 0.0001, "finished", 750, 0.81],
-      ["rank-8", "LoRA r8", "Linear · 4K context", 0.0001, "finished", 750, 0.63],
-      ["rank-64", "LoRA r64", "Early stop · 8K context", 0.0003, "stopped", 337, 1.08]
+      ["rank-32", "LoRA r32", "Cosine · 4K context", 0.0002, "running", 1200, 1],
+      ["rank-16", "LoRA r16", "Cosine · 4K context", 0.0001, "finished", 8000, 0.81],
+      ["rank-8", "LoRA r8", "Linear · 4K context", 0.0001, "finished", 4000, 0.63],
+      ["rank-64", "LoRA r64", "Early stop · 8K context", 0.0003, "stopped", 300, 1.08]
     ]
   },
   {

@@ -573,14 +573,16 @@ function seriesFor(key, panel, previous, range) {
       mode:opts.mode, original:opts.original, automatic:opts.automatic, adaptive:opts.adaptive, label:smoothingLabel(opts),
       continuousX:customX, points, relative, strength:opts.strength, samples, get data() { return samples.data; }});
   }
+  applyRawOpacity(series,range ?? panel?.axes);
   return series;
 }
-function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
+function card(key, {onSeries, preview = null, chooseRun, selectedCurve, axisPreview = false} = {}) {
   const gpu = state.tab === "gpu";
   const initialZoom = axisPreview ? null : state.zoom.get(key);
   let activeZoom = initialZoom;
   let panel = preview || state.panels.get(key);
   let series = seriesFor(key, panel, null, initialZoom);
+  onSeries?.(series);
   const axis = panel?.axes?.axis ?? "step";
   const defer = !preview && needsPreparation(series);
   const root = el("section", "card");
@@ -676,7 +678,15 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     return value;
   }
   const statItems = series.map(line => legendItem(line));
-  stats.append(...statItems);
+  const legendItems = [...statItems];
+  const allRuns = preview && series.length > 1 ? el("button","stat legend-all") : null;
+  if (allRuns) {
+    allRuns.type = "button";
+    allRuns.append(el("i"),el("span","legend-name",tr(gpu ? "allGpus" : "legendAllRuns")));
+    allRuns.onclick = () => chooseRun("");
+    legendItems.unshift(allRuns);
+  }
+  stats.append(...legendItems);
   const plot = el("div","plot");
   const base = el("canvas"), cursor = el("canvas","cursor"), tip = el("div","tip");
   const instructions = tr("zoomHelp");
@@ -734,9 +744,20 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
   const resetHint = el("span","zoom-reset-hint",tr("zoomResetHint"));
   resetHint.prepend(icon("reset"));
   footer.append(smoothing,el("div","spacer"),hint,scope,el("div","spacer"),xLabel,resetHint);
-  root.append(head, stats, plot, footer);
+  root.append(head, stats);
+  if (allRuns) {
+    const hint = el("div","legend-hint",tr("legendSync"));
+    hint.id = "legend-sync";
+    for (const item of legendItems) {
+      item.setAttribute("aria-controls","panel-scope");
+      item.setAttribute("aria-describedby",hint.id);
+    }
+    hint.setAttribute("role","tooltip");
+    stats.append(hint);
+  }
+  root.append(plot, footer);
   if (!preview) setupResize(root, key);
-  const chart = drawChart(plot, defer ? [] : series, initialZoom, zoom, panel?.axes, Boolean(preview), !preview);
+  const chart = drawChart(plot, defer ? [] : series, initialZoom, zoom, panel?.axes, Boolean(preview), !preview, selectedCurve);
   const download = chartExportButton(chart, panelName(key), !series.length, xLabel.textContent);
   right.append(download);
   function openLegend(event) {
@@ -750,7 +771,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     const items = series.map((line,i) => {
       const item = legendItem(line,true);
       item.setAttribute("role","menuitem");
-      item.classList.toggle("muted",statItems[i].classList.contains("muted"));
+      item.classList.toggle("muted",statItems[i].matches(".muted,.dimmed"));
       item.onpointerenter = item.onfocus = () => chart.highlight(line.id);
       item.onclick = () => {
         menu.hidePopover();
@@ -763,7 +784,7 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
     menu.onbeforetoggle = e => { if (e.newState === "closed") chart.highlight(state.hover); };
     showChartMenu(anchor,menu,items);
   }
-  const legend = compactLegend && series.length > 2 ? fitLegend(head,stats,statItems,openLegend) : null;
+  const legend = compactLegend && legendItems.length > 2 ? fitLegend(head,stats,legendItems,openLegend) : null;
   const legendByRun = new Map();
   series.forEach((line,i) => {
     if (!legendByRun.has(line.runId)) legendByRun.set(line.runId,[]);
@@ -796,11 +817,21 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
       statItems[i].classList.toggle("muted", Boolean(range?.runId && line.id !== range.runId));
     }
   }
+  function syncSelection() {
+    if (!selectedCurve) return;
+    const id = selectedCurve();
+    allRuns?.setAttribute("aria-pressed",String(!id));
+    statItems.forEach((item,i) => {
+      item.classList.toggle("dimmed", Boolean(id && series[i].id !== id));
+      if (allRuns) item.setAttribute("aria-pressed",String(series[i].id === id));
+    });
+  }
+  syncSelection();
   controls(initialZoom);
   function update({detail}) {
     controls(detail);
     updateLabel();
-    if (!series.some(line => line.automatic)) return chart.setZoom(detail);
+    if (!series.some(line => line.automatic || line.original || onSeries)) return chart.setZoom(detail);
     const next = seriesFor(key,panel,pending || series,detail);
     if (pending) {
       cancelPending();
@@ -866,6 +897,8 @@ function card(key, {preview = null, chooseRun, axisPreview = false} = {}) {
         updateStat(statItems[i],line);
     });
     series = next;
+    syncSelection();
+    onSeries?.(series);
     updateLabel();
     chart.replaceSeries(plotLines(), panel?.axes, activeZoom,animate);
   }
