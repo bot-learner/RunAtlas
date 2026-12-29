@@ -242,6 +242,14 @@ function restoreRoute() {
   $("run-menu").hidePopover();
   $("panel-editor").close();
   route = readRoute();
+  if (state.focus && route?.project === state.project && route.tab === "workspace" &&
+      state.runs.some(r => visibleRun(r) && !state.data.has(r.id))) {
+    const view = history.state?.view?.tab === "workspace" ? history.state.view : null;
+    applyRoute(route,view);
+    route = null;
+    showRuns({refreshData:true});
+    return paintWorkspace(true,view);
+  }
   refresh(true);
 }
 window.onpopstate = restoreRoute;
@@ -451,7 +459,49 @@ function changeSelection() {
   setPref("hiddenRuns", [...state.hiddenRuns]);
   state.zoom.clear();
   showRuns();
+  if (state.tab === "workspace") return paintWorkspace(false);
   refresh(true);
+}
+
+// Visibility is local UI state. Only fetch absent curves here. Live revisions
+// are reconciled by the normal refresh, independently of the user's click.
+async function paintWorkspace(returning, view = null) {
+  const excluded = excludedMetrics();
+  const missing = selected().filter(run => {
+    const data = state.data.get(run.id);
+    return !data || data.omitted?.some(key => !excluded.has(key));
+  });
+  const generation = ++state.generation;
+  syncing = true;
+  let failed = false;
+  try {
+    if (missing.length) {
+      // Never pass a single-run plot off as a loaded workspace.
+      if (returning) {
+        while (disposers.length) disposers.pop()();
+        syncHeader();
+        metricProgress(true);
+      } else {
+        // Hide deselected lines immediately even during a cold fetch.
+        render({refreshData:true});
+      }
+      const fresh = await loadMetrics(missing,generation,excluded);
+      if (generation !== state.generation) return;
+      for (const run of fresh) state.data.set(run.id,run);
+    }
+    render({refreshData:true});
+    restoreScroll(view);
+  } catch (error) {
+    if (generation !== state.generation) return;
+    failed = true;
+    message(tr("syncFailed") + " · " + error.message);
+  } finally {
+    if (generation === state.generation) {
+      syncing = false;
+      if (returning || failed) refresh(failed);
+      else scheduleRefresh();
+    }
+  }
 }
 function status(r) {
   const badge = el("span", "status " + r.status, tr(r.status));
@@ -1149,6 +1199,7 @@ function navigate(tab, id = "") {
   document.body.classList.remove("open");
   scheduleHighlight();
   window.scrollTo(0,0);
+  if (tab === "workspace" && state.project) return paintWorkspace(true);
   render();
   refresh(true);
 }

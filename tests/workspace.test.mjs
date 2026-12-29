@@ -465,3 +465,55 @@ test("long lists paint in order and abandon stale pages after filtering or leavi
   flush();
   assert.equal(list.rows.length,64);
 });
+
+function workspaceSelection() {
+  const runs = [{id:"a"},{id:"b"}];
+  const state = {tab:"workspace",generation:0,hiddenRuns:new Set(),zoom:new Map(),
+    data:new Map(runs.map(r=>[r.id,r]))};
+  const paints = [], requests = [], refreshes = [];
+  const selected = () => runs.filter(r=>!state.hiddenRuns.has(r.id));
+  const view = createContext({state,selected,syncing:false,disposers:[],
+    excludedMetrics:()=>new Set(),setPref(){},showRuns(){},syncHeader(){},
+    metricProgress:()=>paints.push("loading"),
+    render:()=>paints.push(selected().filter(r=>state.data.has(r.id)).map(r=>r.id).join()),
+    loadMetrics:missing=>new Promise(resolve=>requests.push({missing,resolve})),
+    restoreScroll(){},scheduleRefresh(){},refresh:()=>refreshes.push(true)});
+  const app = readFileSync(new URL("../src/runatlas/web/app.js",import.meta.url),"utf8");
+  runInContext(app.slice(app.indexOf("function changeSelection()"),app.indexOf("function status(")),view);
+  return {view,state,paints,requests,refreshes};
+}
+
+test("eye toggles paint cached lines immediately without metadata requests", () => {
+  const {view,state,paints,requests,refreshes} = workspaceSelection();
+  state.hiddenRuns.add("a");
+  view.changeSelection();
+  state.hiddenRuns.clear();
+  view.changeSelection();
+  assert.deepEqual(paints,["b","a,b"]);
+  assert.equal(requests.length + refreshes.length,0);
+});
+
+test("returning with a cold run loads just that run before showing the workspace",async()=>{
+  const {view,state,paints,requests,refreshes} = workspaceSelection();
+  state.data.delete("b");
+  const pending = view.paintWorkspace(true);
+  assert.deepEqual(paints,["loading"]);
+  assert.deepEqual(requests[0].missing,[{id:"b"}]);
+  requests[0].resolve(requests[0].missing);
+  await pending;
+  assert.deepEqual(paints,["loading","a,b"]);
+  assert.equal(refreshes.length,1);
+});
+
+test("late responses cannot restore a line hidden by a second click",async()=>{
+  const {view,state,paints,requests} = workspaceSelection();
+  state.data.delete("b");
+  const pending = view.changeSelection();
+  state.hiddenRuns.add("b");
+  await view.changeSelection();
+  const count = paints.length;
+  requests[0].resolve(requests[0].missing);
+  await pending;
+  assert.equal(paints.length,count);
+  assert.equal(paints.at(-1),"a");
+});
