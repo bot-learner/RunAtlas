@@ -160,3 +160,41 @@ test("panel gradient clusters close shades and follows actual theme colors", () 
   assert.match(ui.scopeGradient(["#8072ed","#23988e"],"light"),/#6549cf/);
   assert.match(ui.scopeGradient(["#8072ed","#23988e"],"dark"),/#56d3cd/);
 });
+
+test("run colors persist across reload, reordering, additions and manual resets", () => {
+  const prefs = new Map([["colors",[["legacy","custom:#123456"]]]]);
+  const runs = ["legacy","a","b"].map((id,created)=>({id,created}));
+  const state = {runs,colors:new Map()};
+  let choose;
+  const ctx = createContext({state, getPref:(k,d)=>prefs.get(k) ?? d,
+    setPref:(k,v)=>prefs.set(k,v),showRuns(){},render(){},tr:k=>k});
+  runInContext(source("colors.js"),ctx);
+  ctx.openPalette = (...args)=>{ choose=args[5]; };
+  ctx.syncRunColors(runs);
+  assert.equal(state.colors.get("legacy"),"custom:#123456");
+  const original = state.colors.get("a");
+  ctx.editRunColor(null,"a");
+  choose("custom:#000000");
+  state.colors.clear();
+  runs.unshift({id:"new",created:4});
+  ctx.syncRunColors(runs);
+  assert.equal(state.colors.get("a"),"custom:#000000");
+  assert.equal(state.colors.get("legacy"),"custom:#123456");
+  const added = state.colors.get("new");
+  ctx.editRunColor(null,"a");
+  choose(null);
+  assert.equal(state.colors.get("a"),original);
+  assert.equal(state.colors.get("new"),added);
+});
+
+test("automatic colors maximize separation across themes and balance reused presets", () => {
+  const runs = Array.from({length:24},(_,created)=>({id:String(created),created}));
+  const colors = new Map();
+  ui.assignRunColors(runs.slice().reverse(),colors,new Map());
+  const keys = runInContext("curveColors",ui);
+  const distance = (a,b) => Math.min(...["light","dark"].map(theme =>
+    ui.swatchDistance(ui.swatchRGB(ui.curveColor(a,theme)),ui.swatchRGB(ui.curveColor(b,theme)))));
+  assert.equal(distance(colors.get("0"),colors.get("1")),Math.max(...keys.map(k=>distance(colors.get("0"),k))));
+  assert.equal(new Set([...colors.values()].slice(0,12)).size,12);
+  for (const key of keys) assert.equal([...colors.values()].filter(c=>c===key).length,2);
+});

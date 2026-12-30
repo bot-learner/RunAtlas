@@ -313,7 +313,7 @@ function changeProject(project, runs) {
   state.focus = "";
   state.tab = project ? "workspace" : "projects";
   state.folded = new Set(getPref("folded", []));
-  state.colors = new Map(getPref("colors", []));
+  state.colors = new Map([...getPref("autoColors", []), ...getPref("colors", [])]);
   $("columns").value = getPref("cols", "0");
   $("filter-editor").close();
   $("calc-editor").close();
@@ -391,7 +391,7 @@ async function refresh(force = false, pinChange = null) {
       if (id === route.project) applyRoute(route, view);
       route = null;
     }
-    for (const r of runs) if (!state.colors.has(r.id)) state.colors.set(r.id, palette[state.colors.size % palette.length]);
+    syncRunColors(runs);
     if (state.focus && !runs.some(r => r.id === state.focus)) {
       state.focus = "";
       state.tab = "workspace";

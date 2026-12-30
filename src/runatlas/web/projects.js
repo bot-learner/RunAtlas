@@ -213,7 +213,7 @@ function projectStats(runs, now) {
   return {counts,authors:[...authors],measured,seconds};
 }
 
-function projectLink(p, text, target = "overview", cls = "") {
+function projectLink(p, text, target = "workspace", cls = "") {
   const link = el("a",cls,text);
   link.href = "#/" + p.id + "/" + target;
   link.title = text + (p.id === text ? "" : " · " + p.id);

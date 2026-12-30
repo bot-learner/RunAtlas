@@ -142,3 +142,15 @@ test("onboarding commands use the local package and project-specific examples", 
     assert.match(code,/\.log\(/);
   }
 });
+
+test("project name links open the workspace and preserve explicit destinations", () => {
+  const project = {id:"robot"};
+  ui.el = () => ({});
+  try {
+    assert.equal(ui.projectLink(project,"Robot").href,"#/robot/workspace");
+    assert.equal(ui.projectLink(project,"Runs","table").href,"#/robot/table");
+    assert.equal(ui.projectLink(project,"Overview","overview").href,"#/robot/overview");
+  } finally {
+    delete ui.el;
+  }
+});

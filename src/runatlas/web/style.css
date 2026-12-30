@@ -1014,6 +1014,16 @@ dialog h3 { margin-top:21px; font-size:14px }
 .report-option {align-self:start;padding:15px;display:grid;gap:14px;line-height:1.55;border:1px solid var(--border);border-radius:9px;color:var(--subtle)}
 .report-option strong {color:var(--ink)}
 .report-option svg {width:100%;height:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+/* One full SVG period slides past the fixed grid, then repeats seamlessly. */
+@keyframes report-scroll {to {transform:translateX(-344px)}}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="reduced"]) #export-dialog[open] .report-scroll {
+    animation:report-scroll 64s linear infinite
+  }
+  :root:not([data-motion="reduced"]) #export-dialog[open] .report-option:has(:checked) .report-scroll {
+    animation-play-state:paused
+  }
+}
 .report-option small {font:12px monospace;color:var(--teal)}
 .report-option:has(:checked) {background:var(--wash);border-color:var(--teal)}
 @media(max-width:760px){

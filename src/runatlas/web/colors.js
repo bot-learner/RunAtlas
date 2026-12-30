@@ -26,23 +26,63 @@ function curveColor(key, theme = document.documentElement.dataset.theme) {
   return key?.replace(/^custom:/, "");
 }
 
+function swatchRGB(hex) { return hex.slice(1).match(/../g).map(pair => parseInt(pair,16)); }
+// Red-mean distance gives green differences more weight than red or blue.
+function swatchDistance([r,g,b], [x,y,z]) {
+  const mean = (r+x)/512;
+  return (2+mean)*(r-x)**2 + 4*(g-y)**2 + (3-mean)*(b-z)**2;
+}
+
+// Keep the minimum separation across both themes, regardless of the current theme.
+function assignRunColors(runs, colors, defaults) {
+  const pending = runs.filter(run => !colors.has(run.id));
+  if (!pending.length) return false;
+  pending.sort((a,b) => a.created-b.created || a.id.localeCompare(b.id));
+  const choices = curveColors.map(key => ({key, count:0, gap:Infinity,
+    shades:curveShades.get(key).map(swatchRGB)}));
+  const seen = new Set();
+  function include(key) {
+    const choice = choices.find(item => item.key === key);
+    if (choice) choice.count++;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const light = swatchRGB(curveColor(key,"light")), dark = swatchRGB(curveColor(key,"dark"));
+    for (const item of choices) {
+      item.gap = Math.min(item.gap, swatchDistance(item.shades[0],light), swatchDistance(item.shades[1],dark));
+    }
+  }
+  // Archived runs retain their colors without consuming a slot in the live palette.
+  for (const {id} of runs) if (colors.has(id)) include(colors.get(id));
+  for (const {id} of pending) {
+    const best = choices.reduce((a,b) => b.count < a.count ||
+      (b.count === a.count && b.gap > a.gap) ? b : a);
+    colors.set(id,best.key);
+    defaults.set(id,best.key);
+    include(best.key);
+  }
+  return true;
+}
+
+function syncRunColors(runs) {
+  if (runs.every(r => state.colors.has(r.id))) return;
+  // Read current preferences again before adding runs from another tab.
+  const defaults = new Map(getPref("autoColors", []));
+  const colors = new Map([...defaults, ...getPref("colors", [])]);
+  if (assignRunColors(runs,colors,defaults)) setPref("autoColors",[...defaults]);
+  state.colors = colors;
+}
+
 // Place similar swatches together without changing the run order in the menu.
 function scopeGradient(keys, theme) {
   const colors = keys.map(key => curveColor(key,theme)).filter(Boolean);
   if (colors.length < 2) return colors[0] || "transparent";
-  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair,16));
-  // Red-mean distance gives green differences more weight than red or blue.
-  function distance([r,g,b], [x,y,z]) {
-    const mean = (r+x)/512;
-    return (2+mean)*(r-x)**2 + 4*(g-y)**2 + (3-mean)*(b-z)**2;
-  }
-  const remaining = [...new Set(colors)].sort().map(color => ({color, rgb:rgb(color)}));
+  const remaining = [...new Set(colors)].sort().map(color => ({color, rgb:swatchRGB(color)}));
   const ordered = [remaining.pop()];
   while (remaining.length) {
     let best = Infinity, index, front;
     for (const [i,item] of remaining.entries()) {
-      const left = distance(item.rgb,ordered[0].rgb);
-      const right = distance(item.rgb,ordered.at(-1).rgb);
+      const left = swatchDistance(item.rgb,ordered[0].rgb);
+      const right = swatchDistance(item.rgb,ordered.at(-1).rgb);
       if (Math.min(left,right) < best) {
         best = Math.min(left,right);
         index = i;
@@ -147,9 +187,12 @@ function bindColorControls() {
 
 function editRunColor(anchor, id) {
   openPalette(anchor, tr("runColor"), curveColors, state.colors.get(id), tr("defaultColor"), color => {
-    const index = [...state.colors.keys()].indexOf(id);
-    state.colors.set(id, color ?? palette[index % palette.length]);
-    setPref("colors", [...state.colors]);
+    const overrides = new Map(getPref("colors", []));
+    if (color) overrides.set(id,color);
+    else overrides.delete(id);
+    setPref("colors",[...overrides]);
+    state.colors = new Map([...getPref("autoColors", []), ...overrides]);
+    syncRunColors(state.runs);
     showRuns();
     if (state.tab === "logs" || state.tab === "files") syncHeader();
     else render();
