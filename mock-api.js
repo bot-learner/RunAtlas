@@ -1,6 +1,6 @@
-import {examples as gallery, seedStudy} from "./datasets.js?v=eeb902739da3";
-import {simulateRun, metricsFor, deviceHistory, logRows} from "./simulation.js?v=eeb902739da3";
-import {csv, zip} from "./downloads.js?v=eeb902739da3";
+import {examples as gallery, seedStudy} from "./datasets.js?v=498997f02ad5";
+import {simulateRun, metricsFor, deviceHistory, logRows, runRecords} from "./simulation.js?v=498997f02ad5";
+import {csv, zip} from "./downloads.js?v=498997f02ad5";
 
 const json = value => new Response(JSON.stringify(value), {headers:{"Content-Type":"application/json"}});
 const textSize = text => new TextEncoder().encode(text).length;
@@ -167,7 +167,7 @@ export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) 
     if (tail === "series" && method === "POST") return json({...run, ...metricsFor(run,body?.exclude)});
     if (method !== "GET") throw new Error("Unsupported demo request");
     if (!tail) return json({...run, ...metricsFor(run)});
-    if (tail === "records") return json({records:[]});
+    if (tail === "records") return json({records:runRecords(run)});
     if (tail === "gpu") return json(deviceHistory(run,query));
     if (tail === "logs") {
       const q = (query.get("q") || "").toLowerCase(), stream = query.get("stream");

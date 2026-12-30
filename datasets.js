@@ -3,7 +3,7 @@ export const examples = [
   {
     id: "image-classification", name: "Image Classification",
     description: "Compare optimizers and learning rate schedules on a simulated image classifier.",
-    model: "ResNet-50", batch: 128, gpu: "NVIDIA A100", devices: 2,
+    model: "ResNet-50", batch: 128, gpu: "NVIDIA A100-SXM4-80GB", devices: 2,
     // Stable ID, display name, note, learning rate, status, initial steps, convergence.
     trials: [
       ["cosine", "Cosine decay", "AdamW · 5% warmup", 0.003, "running", 445, 1.07],
@@ -17,7 +17,7 @@ export const examples = [
   {
     id: "llm-finetuning", name: "LLM Fine-tuning",
     description: "Compare LoRA ranks, loss, gradient norms and training throughput.",
-    model: "Demo LM 7B", batch: 16, gpu: "NVIDIA H100", devices: 4,
+    model: "Demo LM 7B", batch: 16, gpu: "NVIDIA H100 80GB HBM3", devices: 4,
     trials: [
       ["rank-32", "LoRA r32", "Cosine · 4K context", 0.0002, "running", 1200, 1],
       ["rank-16", "LoRA r16", "Cosine · 4K context", 0.0001, "finished", 8000, 0.81],
@@ -28,7 +28,7 @@ export const examples = [
   {
     id: "reinforcement-learning", name: "Reinforcement Learning",
     description: "Explore simulated policy learning, episode returns and actor–critic losses.",
-    model: "Walker · continuous control", batch: 256, gpu: "NVIDIA RTX 4090", devices: 1,
+    model: "Walker · continuous control", batch: 256, gpu: "NVIDIA GeForce RTX 4090", devices: 1,
     trials: [
       ["sac", "SAC", "Automatic entropy tuning", 0.0003, "running", 530, 1.08],
       ["ppo", "PPO", "Clip ratio 0.2", 0.0002, "finished", 700, 0.77],
@@ -40,7 +40,7 @@ export const examples = [
   {
     id:"axis-break", name:"X-axis break · Critic loss",
     description:"Compare the same synthetic loss on a full, broken and relative step axis.",
-    model:"Offline critic", batch:64, gpu:"Virtual GPU", devices:1,
+    model:"Offline critic", batch:64, gpu:"NVIDIA GeForce RTX 4090", devices:1,
     trials:[
       ["early-a","Early A","Steps 1717–1726",0.001,"finished",1726,1,{first_step:1717}],
       ["early-b","Early B","Steps 1717–1726",0.001,"finished",1726,1,{first_step:1717}],
@@ -53,7 +53,7 @@ export const examples = [
 export const seedStudy = {
   id:"glove2dex", name:"Glove2Dex · Seed study",
   description:"Synthetic dexterous hand retargeting curves for the Statistics demo.",
-  model:"Hand retargeting", batch:32, gpu:"Virtual GPU", devices:1,
+  model:"Hand retargeting", batch:32, gpu:"NVIDIA GeForce RTX 4090", devices:1,
   trials:["Human Only","Random Feature Swapping"].flatMap((group,method) =>
     [7,42,103].map(seed => [
       (method ? "swap-" : "human-")+seed,
