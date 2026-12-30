@@ -23,6 +23,36 @@ from runatlas.storage import DB, TRASH_TTL, Conflict, Store, project_dirs
 
 
 class DashboardTests(unittest.TestCase):
+    def test_inactivity_uses_metric_receipts(self):
+        store = self.store
+        def warning():
+            return store.runs("idle")[0].get("inactivity")
+        with patch("runatlas.storage.time.time", return_value=1000) as clock:
+            store.start("idle", {"id":"trial"})
+            clock.return_value = 2199
+            self.assertIsNone(warning())
+            store.update("idle","trial",{"notes":"still investigating"})
+            store.append_gpu("idle","trial",{"samples":[[2199,{"0":{"utilization_pct":50}}]]})
+            clock.return_value = 2200
+            self.assertEqual(warning(), {"since":1000,"minutes":20,"threshold_seconds":1200})
+            for stamp in (2200,2500,2800,3100):
+                clock.return_value = stamp
+                store.append("idle","trial",{"metrics":{"loss":0.3}})
+                self.assertIsNone(warning())
+            clock.return_value = 4300
+            self.assertIsNone(warning())
+            clock.return_value = 4600
+            self.assertEqual(warning()["minutes"],25)
+            self.assertEqual(warning()["threshold_seconds"],1500)
+            store.append("idle","trial",{"step":3,"metrics":{"val":0.4}})
+            self.assertIsNone(warning())
+            clock.return_value = 8000
+            self.assertTrue(warning())
+            store.update("idle","trial",{"status":"finished"})
+            self.assertIsNone(warning())
+            store.start("idle",{"id":"trial","resume":True})
+            self.assertIsNone(warning())
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

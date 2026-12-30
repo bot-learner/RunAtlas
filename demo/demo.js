@@ -17,6 +17,7 @@ if (!location.hash) history.replaceState(null, "", home);
 
 // Add the demo controls to the same four-language catalog used by the dashboard.
 Object.assign(messages, {
+  demoResume:["Resume metrics","恢复上报","恢復回報","指標を再開"],
   pageTitle: ["RunAtlas · Demo", "RunAtlas · 演示", "RunAtlas · 示範", "RunAtlas · デモ"],
   demoTitle: ["Interactive demo", "交互演示", "互動示範", "体験デモ"],
   demoShort: ["Demo", "演示", "示範", "デモ"],
@@ -157,6 +158,15 @@ function start() {
   reset.id = "reset-demo";
   reset.dataset.i18n = reset.dataset.tip = reset.dataset.aria = "demoReset";
   reset.setAttribute("aria-haspopup","dialog");
+  if (demoStorage.inactivity && !demoStorage.getItem("resumed")) {
+    const resume = button(tr("demoResume"),"demo-reset",() => {
+      demoStorage.setItem("resumed","1");
+      resume.remove();
+      refresh(true);
+    });
+    resume.dataset.i18n = "demoResume";
+    $("account").before(resume);
+  }
   $("account").replaceWith(reset);
   $("account-dialog").remove();
   $("login").replaceChildren();

@@ -4,6 +4,7 @@ import math
 import os
 import re
 import sqlite3
+from statistics import median
 import threading
 import time
 import uuid
@@ -30,6 +31,11 @@ CREATE TABLE IF NOT EXISTS runs(
     created REAL NOT NULL, updated REAL NOT NULL, last_step INTEGER NOT NULL DEFAULT -1,
     revision INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS metric_activity(
+    run TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    last REAL NOT NULL, intervals TEXT NOT NULL
+);
+INSERT OR IGNORE INTO metric_activity SELECT id, updated, '[]' FROM runs WHERE status='running';
 CREATE TABLE IF NOT EXISTS run_records(
     id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
     kind TEXT NOT NULL, stamp REAL NOT NULL, payload TEXT NOT NULL
@@ -369,7 +375,21 @@ class Store:
 
     def runs(self, project):
         with self.connection(project) as conn:
-            return [decode(row) for row in conn.execute(RUNS + " ORDER BY r.created DESC,r.id")]
+            # Compare receive times on the server, independent of browser clock skew.
+            now = time.time()
+            runs = [decode(row) for row in conn.execute(RUNS + " ORDER BY r.created DESC,r.id")]
+            activity = {row["run"]: row for row in conn.execute(
+                "SELECT * FROM metric_activity WHERE last<=?", (now - 1200,))}
+            for run in runs:
+                row = activity.get(run["id"])
+                if row is None or run["status"] != "running":
+                    continue
+                intervals = json.loads(row["intervals"])
+                limit = max(1200, 5 * median(intervals)) if len(intervals) >= 3 else 1200
+                if now - row["last"] >= limit:
+                    run["inactivity"] = {"since": row["last"], "minutes": int((now-row["last"])//60),
+                                         "threshold_seconds": limit}
+            return runs
 
     def metric_keys(self, project):
         """List available axes and metrics without transferring time series."""
@@ -452,6 +472,7 @@ class Store:
                     meta["source"] = "import"
                 else:
                     meta.update(source="sdk", started_at=now, tracked_seconds=0)
+            conn.execute("INSERT OR REPLACE INTO metric_activity VALUES(?,?, '[]')", (run, now))
             session_clock(meta, "running", now)
             set_metadata(conn, run, meta)
             if "launch" in data:
@@ -565,8 +586,15 @@ class Store:
             points, last = metric_points(run, data, last)
             conn.executemany("INSERT INTO points VALUES(?,?,?,?) "
                              "ON CONFLICT(run,metric,step) DO UPDATE SET value=excluded.value", points)
+            # One receipt per batch, including validation metrics at the same step.
+            now = time.time()
+            prior = conn.execute("SELECT last,intervals FROM metric_activity WHERE run=?", (run,)).fetchone()
+            intervals = [] if not prior or info["last_step"] < 0 else (
+                json.loads(prior["intervals"])[-19:] + [max(0, now-prior["last"])])
+            conn.execute("INSERT OR REPLACE INTO metric_activity VALUES(?,?,?)",
+                         (run, now, json.dumps(intervals)))
             conn.execute("UPDATE runs SET last_step=?,updated=?,revision=revision+1 WHERE id=?",
-                         (last, time.time(), run))
+                         (last, now, run))
             return {"last_step": last, "points": len(points)}
 
     def update(self, project, run, data, *, event=None, timestamp=None):
@@ -601,7 +629,10 @@ class Store:
                 return get_run(conn, run)
             now = time.time() if timestamp is None else timestamp
             if "status" in data:
-                meta = get_run(conn, run)["metadata"]
+                current = get_run(conn, run)
+                if data["status"] == "running" and current["status"] != "running":
+                    conn.execute("INSERT OR REPLACE INTO metric_activity VALUES(?,?, '[]')", (run, now))
+                meta = current["metadata"]
                 session_clock(meta, data["status"], now)
                 set_metadata(conn, run, meta)
             for key, value in data.items():

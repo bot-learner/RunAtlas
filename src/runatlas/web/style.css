@@ -1034,3 +1034,29 @@ dialog h3 { margin-top:21px; font-size:14px }
   body.project-home header {flex-wrap:wrap;align-content:center;gap:3px}
   body.project-home header>.spacer {flex-basis:100%;height:0}
 }
+
+/* Inactivity is advisory. Keep the regular run status and visibility controls. */
+#idle-count,.idle-notice {
+  --idle-ink:#381600;--idle-border:#ed8300;--idle-action:#ffdc94;
+  background:#ffae20;color:var(--idle-ink);border:1px solid var(--idle-border);border-radius:12px
+}
+:root[data-theme="dark"] :is(#idle-count,.idle-notice) {
+  --idle-ink:#301400;--idle-border:#ff9c19;--idle-action:#ffe1a1;
+  background:#ffb730
+}
+:is(#idle-count,.idle-notice) svg {width:17px;height:17px;fill:currentColor;fill-rule:evenodd;stroke:none}
+#idle-count {font-size:12px;min-height:22px;padding:2px 6px;gap:4px;white-space:nowrap}
+#idle-count:is(:hover,[aria-pressed=true]) {background:var(--idle-action);border-color:var(--idle-ink)}
+.run:has(> .idle-notice) > .run-state {grid-area:1 / 5 / 3 / 6}
+.idle-notice {
+  grid-area:2 / 1 / 3 / 5;justify-self:center;display:flex;align-items:center;gap:5px;
+  margin:-3px 1px 6px 0;padding-left:6px;font-size:11px;line-height:15px;
+  font-weight:600;font-variant-numeric:tabular-nums
+}
+.idle-notice button {
+  margin-left:3px;padding:0 9px;color:inherit;background:var(--idle-action);
+  border-radius:0 11px 11px 0;border-left:1px solid var(--idle-border);
+  font-size:11px;font-weight:600;align-self:stretch;min-height:20px
+}
+.idle-notice button:is(:hover,:focus-visible) {background:var(--idle-ink);color:var(--idle-action)}
+.idle-notice button:active {filter:brightness(.9)}

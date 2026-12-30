@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const statusRing = "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 ";
 const paths = {
+  inactive:"M10 3.3a2.3 2.3 0 0 1 4 0l9.4 16.1A1.9 1.9 0 0 1 21.75 22H2.25A1.9 1.9 0 0 1 .6 19.4ZM10.25 8h3.5l-.4 7h-2.7ZM13.75 18.2a1.75 1.75 0 1 1-3.5 0 1.75 1.75 0 1 1 3.5 0",
   atlas:"M1 20 11 3h4L5 20zM8 20l8-14 7 14h-5l-2-5-3 5z",
   branch:"M6 3v12m3 3a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM18 9c0 6-10 2-11 6",
   external:"M6 18 18 6M7 6h11v11",
@@ -413,7 +414,7 @@ async function refresh(force = false, pinChange = null) {
     if (generation !== state.generation || (!force && document.body.classList.contains("sorting"))) return;
     for (const run of fresh) state.data.set(run.id, run);
     if (summary) state.summary = summary;
-    const redraw = changed || dirty || force || fresh.length || summary || gpuUpdated || (projectsChanged && state.tab === "project");
+    const redraw = changed || dirty || Date.now() >= state.nextIdleReminder || force || fresh.length || summary || gpuUpdated || (projectsChanged && state.tab === "project");
     const animatePin = pinChange?.project === id ? prepareRunPin(pinChange) : null;
     if (redraw) showRuns({refreshData:true});
     const resource = $("content").firstElementChild;
@@ -448,9 +449,47 @@ async function refresh(force = false, pinChange = null) {
 function matchesRun(r, query) {
   return [r.name, r.id, r.notes, ...r.tags].join(" ").toLowerCase().includes(query);
 }
+function updateIdleRuns() {
+  const dismissed = new Map(getPref("idleDismissed", []));
+  const {alerts,next} = idleReminders(state.runs,dismissed,Date.now());
+  state.nextIdleReminder = next;
+  state.idleAlerts = alerts;
+  if (!alerts.size) state.idleOnly = false;
+  const badge = $("idle-count");
+  badge.hidden = !alerts.size;
+  badge.querySelector("b").textContent = alerts.size;
+  badge.title = state.idleOnly ? tr("idleClear") : tr("idleRuns",{n:alerts.size});
+  badge.setAttribute("aria-label",badge.title);
+  badge.setAttribute("aria-pressed",!!state.idleOnly);
+  badge.onclick = () => {
+    state.idleOnly = !state.idleOnly;
+    changeRunPage(0);
+  };
+}
+
+function idleNotice(run, alert) {
+  const bar = el("div","idle-notice");
+  bar.title = tr("idleHint");
+  const label = el("span","",tr("idleLabel",{n:alert.minutes}));
+  const dismiss = el("button","",tr("idleDismiss"));
+  const delay = alert.threshold_seconds ?? 1200;
+  dismiss.title = tr("idleSnooze",{n:Math.ceil(delay/60)});
+  dismiss.onclick = e => {
+    e.stopPropagation();
+    const dismissed = new Map(getPref("idleDismissed", []));
+    dismissed.set(run.id,{since:alert.since,until:Date.now()+delay*1000});
+    setPref("idleDismissed",[...dismissed]);
+    showRuns();
+    if (state.tab === "table") render();
+  };
+  bar.append(icon("inactive"),label,dismiss);
+  return bar;
+}
+
 function matchingRuns() {
   const q = $("find-run").value.trim().toLowerCase();
-  const list = state.runs.filter(r => matchesRules(r,state.runFilter) && matchesRun(r,q));
+  const list = state.runs.filter(r => state.idleOnly ? state.idleAlerts.has(r.id)
+    : matchesRules(r,state.runFilter) && matchesRun(r,q));
   if ($("sort").value === "step") list.sort((a,b) => b.last_step - a.last_step);
   if ($("sort").value === "name") list.sort((a,b) => a.name.localeCompare(b.name));
   return list.sort((a,b) => (b.pinned_at ?? 0) - (a.pinned_at ?? 0));
@@ -510,6 +549,7 @@ function status(r) {
 }
 let displayedRuns;
 function showRuns({refreshData = false} = {}) {
+  updateIdleRuns();
   const matches = matchingRuns();
   const page = runPage(matches,state.runPage,state.pageSize);
   state.runPage = page.page;
@@ -537,11 +577,12 @@ function showRuns({refreshData = false} = {}) {
   // A new step only changes the sidebar tooltip. Keep the focused/hovered
   // row in place unless the visible list or its controls actually changed.
   const rows = !state.batch && list.length ? JSON.stringify([state.project,state.pinLimitReached,
-    list.map(r => [r.id,r.name,r.notes,r.status,r.pinned_at,runShown(r),state.colors.get(r.id)])]) : null;
+    list.map(r => [r.id,r.name,r.notes,r.status,state.idleAlerts.get(r.id),r.pinned_at,runShown(r),state.colors.get(r.id)])]) : null;
   if (refreshData && rows && rows === displayedRuns) {
     $("runs").querySelectorAll(".run-name").forEach((label,i) => { label.title = runLabelTitle(list[i]); });
     return;
   }
+  const priorAlerts = new Set([...$("runs").querySelectorAll(".idle-notice")].map(bar=>bar.dataset.since));
   displayedRuns = rows;
   $("runs").replaceChildren(...list.map(r => {
     const checked = runShown(r);
@@ -571,6 +612,15 @@ function showRuns({refreshData = false} = {}) {
     const cell = el("div", "run-state");
     cell.append(status(r));
     row.append(cell);
+    const alert = state.idleAlerts.get(r.id);
+    if (alert) {
+      const bar = idleNotice(r,alert);
+      bar.dataset.since = r.id + ":" + alert.since;
+      row.append(bar);
+      if (!priorAlerts.has(bar.dataset.since) && !reducedMotion())
+        bar.animate([{opacity:0,transform:"translateY(-4px)"},{opacity:1,transform:"none"}],
+          {duration:motionDuration(180),easing:"ease-out"});
+    }
     return row;
   }));
   if (!list.length && state.runs.length) $("runs").append(el("p","no-runs",tr("noMatchingRuns")));

@@ -517,3 +517,19 @@ test("late responses cannot restore a line hidden by a second click",async()=>{
   assert.equal(paints.length,count);
   assert.equal(paints.at(-1),"a");
 });
+
+test("Got it snoozes only this gap and can be used repeatedly", () => {
+  const run = {id:"r",status:"running",inactivity:{since:42,minutes:24}};
+  const dismissed = new Map();
+  const check = now => ui.idleReminders([run],dismissed,now);
+  for (const until of [1200000,2400000]) {
+    dismissed.set("r",{since:42,until});
+    assert.equal(check(until-1).alerts.size,0);
+    assert.equal(check(until-1).next,until);
+    assert.equal(check(until).alerts.size,1);
+  }
+  run.inactivity.since = 43;
+  assert.equal(check(2300000).alerts.size,1);
+  run.status = "finished";
+  assert.equal(check(2300000).alerts.size,0);
+});

@@ -65,7 +65,22 @@ function setRunVisible(id, visible) {
   else state.hiddenRuns.add(id);
 }
 
+// Acknowledgement only silences the current gap. Keep the true elapsed time.
+function idleReminders(runs, dismissed, now) {
+  const alerts = new Map();
+  let next = Infinity;
+  for (const {id,status,inactivity} of runs) {
+    if (status !== "running" || !inactivity) continue;
+    const pause = dismissed.get(id);
+    if (pause?.since === inactivity.since && pause.until > now)
+      next = Math.min(next,pause.until);
+    else alerts.set(id,inactivity);
+  }
+  return {alerts,next};
+}
+
 function resetRunList() {
+  state.idleOnly = false;
   state.runPage = 0;
   const size = getPref("pageSize",15);
   state.pageSize = pageSizes.includes(size) ? size : 15;

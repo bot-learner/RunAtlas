@@ -76,6 +76,12 @@ export function createDemoAPI(store, clock = () => Math.floor(Date.now()/1000)) 
     return template.trials.map((trial,i) => {
       const edits = project.edits[trial[0]];
       const run = simulateRun(template, trial, i, saved.start, edits?.deleted_at ?? now);
+      if (store.inactivity && template.id === "image-classification" && trial[4] === "running"
+          && !store.getItem("resumed")) {
+        const since = saved.start - (i ? 2460 : 1440);
+        const frozen = simulateRun(template,trial,i,since,since);
+        return {...frozen,...edits,inactivity:{since,threshold_seconds:1200,minutes:Math.floor((now-since)/60)}};
+      }
       return {...run,...edits};
     }).sort((a,b) => b.updated - a.updated);
   }

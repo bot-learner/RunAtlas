@@ -2,7 +2,8 @@
 // Embedded browsers can deny storage, in which case this tab still works in memory.
 const demoStorage = (() => {
   const statistics = new URLSearchParams(location.search).get("example") === "statistics";
-  const prefix = statistics ? "runatlas-seeds:v1:" : "runatlas-demo:v1:";
+  const inactivity = new URLSearchParams(location.search).get("example") === "inactivity";
+  const prefix = inactivity ? "runatlas-inactivity:v1:" : statistics ? "runatlas-seeds:v1:" : "runatlas-demo:v1:";
   // Both demo views share one persistent language preference. All experiment
   // edits and simulated data remain in this tab.
   const language = "runatlas:language", languageKey = "runatlas-demo:v1:language";
@@ -20,7 +21,7 @@ const demoStorage = (() => {
     if (saved) values.set(language, saved);
   } catch { /* Storage may be restricted in embedded demos. */ }
   return {
-    statistics,
+    statistics, inactivity,
     getItem(key) { return values.get(key) ?? null; },
     setItem(key, value) {
       values.set(key, String(value));

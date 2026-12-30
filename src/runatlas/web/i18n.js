@@ -3,6 +3,12 @@
 // A row per message keeps the translations and their named placeholders together.
 const languages = ["en", "zh-CN", "zh-TW", "ja"];
 const messages = {
+  idleRuns:["Show inactive runs ({n})","查看未上报的实验（{n}）","查看未回報的實驗（{n}）","更新のない実行を表示（{n}）"],
+  idleClear:["Show all runs","显示全部实验","顯示全部實驗","すべての実行を表示"],
+  idleLabel:["No metrics · {n}m","未上报 · {n} 分钟","未回報 · {n} 分鐘","更新なし · {n} 分"],
+  idleHint:["Training may have stalled or lost its connection. GPU samples and logs do not count as training metrics.","训练可能停滞或连接中断。GPU 采样和日志不计入训练指标。","訓練可能停滯或連線中斷。GPU 取樣和日誌不計入訓練指標。","学習が停止したか、接続が切れた可能性があります。GPU とログは指標に含みません。"],
+  idleSnooze:["Remind me in {n} min if metrics are still missing","若仍未上报，{n} 分钟后再次提醒","若仍未回報，{n} 分鐘後再次提醒","更新がなければ {n} 分後に再通知"],
+  idleDismiss:["Got it","知道了","知道了","了解"],
   about: ["About","关于","關於","概要"],
   aboutSummary: ["Track and compare machine learning experiments locally.","在本地记录和对比机器学习实验。","在本機記錄和比較機器學習實驗。","機械学習の実験をローカルで記録・比較できます。"],
   aboutPackage: ["Python package and release history","Python 安装包与版本记录","Python 套件與版本紀錄","Python パッケージとリリース履歴"],
