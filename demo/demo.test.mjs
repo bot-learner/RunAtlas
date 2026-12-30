@@ -170,3 +170,49 @@ test("demo provides a simulated storage path and paginates console history",asyn
   assert.equal(earlier.rows.length,30);
   assert.equal(earlier.rows.at(-1).line,latest.rows[0].line-1);
 });
+
+test("demo overview matches saved checkpoints and refreshes launch history",async () => {
+  const {json,advance} = visitor();
+  const run = await json(cosine);
+  const {records} = await json(cosine+"/records");
+  const launch = records.at(-1);
+  assert.equal(launch.time,run.created);
+  assert.equal(launch.data.prefix+"/bin/python",run.metadata.python_executable);
+  assert.ok(run.metadata.driver_version && launch.data.commit && launch.data.command.includes(run.metadata.program));
+  assert.ok(launch.data.python_packages.length && launch.data.conda_packages.length);
+  assert.equal(records.length,run.record_id);
+  const logs = await json(cosine+"/logs?q=Saved");
+  assert.deepEqual(records.slice(0,-1).map(r=>r.time),logs.rows.map(r=>r.timestamp).reverse());
+  advance(55);
+  await json(catalog);
+  assert.equal((await json(cosine)).record_id,run.record_id+1);
+  assert.equal((await json(cosine+"/records")).records[0].data.step,500);
+});
+
+test("GPU samples follow the card and run clock, including resumed runs",async () => {
+  const {json} = visitor();
+  for (const [project,id,capacity,watts,clock,fan] of [
+    ["image-classification","baseline",81920,400,1410,false],
+    ["llm-finetuning","rank-64",81920,700,1980,false],
+    ["reinforcement-learning","sac",24576,450,2520,true],
+    ["axis-break","late",24576,450,2520,true]
+  ]) {
+    const path = catalog+"/"+project+"/runs/"+id;
+    const run = await json(path), {samples} = await json(path+"/gpu");
+    assert.equal(samples.length,run.last_step-(run.config.first_step ?? 1)+1);
+    assert.equal(samples.at(-1)[0],run.updated);
+    for (const [,devices] of samples) {
+      assert.equal(Object.keys(devices).length,run.metadata.gpu_count);
+      for (const d of Object.values(devices)) {
+        assert.equal("fan_pct" in d,fan);
+        assert.ok(d.power_w>0 && d.power_w<=watts && d.clock_mhz<=clock);
+        assert.ok(Math.abs(d.memory_used_pct-100*d.memory_used_mib/capacity)<.051);
+        for (const [key,value] of Object.entries(d)) {
+          assert.ok(Number.isFinite(value) && value>=0 && (!key.endsWith("_pct") || value<=100));
+        }
+      }
+    }
+    const tail = await json(path+"/gpu?after="+(run.updated-3));
+    assert.deepEqual(tail.samples,samples.slice(-3));
+  }
+});
